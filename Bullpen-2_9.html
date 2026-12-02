@@ -6677,6 +6677,22 @@ Characters shared by the Bullpen community. Browse them, view their sheets, add 
       <!-- Export & Data tools -->
       <div class="screen-section">
         <div class="screen-section-title">Data &amp; Export</div>
+
+        <!-- Full Backup / Restore: everything the app stores, not just heroes -->
+        <div style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:12px;">
+          <div style="font-weight:bold;font-size:0.85em;margin-bottom:6px;">📦 Full Backup</div>
+          <div style="font-size:0.75em;color:var(--text-sub);margin-bottom:8px;line-height:1.5;">
+            One file with <strong>everything</strong> this app stores on this device — heroes, campaigns, encounters, saved battles, HQ, journal, homebrew, gear vaults and settings. (Character exports and Download with Saves only carry heroes.) Keep the file somewhere safe; restoring from it <strong>replaces everything currently stored</strong>.
+          </div>
+          <div id="bpBackupSummary" style="font-size:0.75em;color:var(--text-sub);margin-bottom:10px;line-height:1.5;">Counting what's stored…</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" onclick="bpDownloadFullBackup()" style="flex:1;min-width:140px;min-height:44px;padding:9px 6px;font-size:0.8em;font-weight:bold;background:#1a4a1a;border:1px solid #2d7a2d;color:#aaffaa;border-radius:8px;cursor:pointer;">📦 Download Full Backup</button>
+            <label style="flex:1;min-width:140px;min-height:44px;padding:9px 6px;font-size:0.8em;font-weight:bold;background:var(--primary);color:var(--text-main);border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-sizing:border-box;" title="Replace everything currently stored with the contents of a Full Backup file">
+              ♻️ Restore from Backup
+              <input type="file" accept=".json,application/json" style="display:none;" onchange="bpRestoreFullBackupFile(event)">
+            </label>
+          </div>
+        </div>
         
 <div class="screen-section" id="settingsShortcutsHint" style="margin-top:8px;">
   <div class="screen-section-title">Keyboard Shortcuts</div>
@@ -39121,5 +39137,130 @@ function bpGlossaryRender() {
             + '</div>';
     }).join('');
 }
+</script>
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+// FULL BACKUP / RESTORE (Settings → Data & Export)
+// One JSON file holding EVERY localStorage entry the app owns — heroes,
+// campaigns, encounters, saved battles, HQ, journal, homebrew, gear vaults
+// and settings — not just the hero vault that character exports and
+// "Download with Saves" carry. Restore is replace-all, confirmed first,
+// then the app reloads so every screen re-reads the restored data.
+// ─────────────────────────────────────────────────────────────────────────────
+(function() {
+    function bpCollectBackupData() {
+        var data = {};
+        for (var i = 0; i < localStorage.length; i++) {
+            var k = localStorage.key(i);
+            if (k == null) continue;
+            data[k] = localStorage.getItem(k);
+        }
+        return data;
+    }
+    function bpCountIn(data, key) {
+        try { var v = JSON.parse(data[key] || 'null'); return Array.isArray(v) ? v.length : 0; }
+        catch (e) { return 0; }
+    }
+    function bpBackupCounts(data) {
+        return {
+            keys: Object.keys(data).length,
+            heroes: bpCountIn(data, 'heroVault'),
+            campaigns: bpCountIn(data, 'bullpen_campaigns_v1'),
+            encounters: bpCountIn(data, 'bullpen_encounters_v1'),
+            items: bpCountIn(data, 'm616itemVault'),
+            suits: bpCountIn(data, 'm616BattleSuitVault')
+        };
+    }
+    function bpValidateBackupPayload(p) {
+        if (!p || typeof p !== 'object') return { ok: false, error: 'That file is not a Bullpen backup.' };
+        if (p.kind !== 'bullpen-full-backup' || !p.data || typeof p.data !== 'object' || Array.isArray(p.data)) {
+            if (Array.isArray(p.heroes)) return { ok: false, error: 'That is a character export, not a Full Backup. Use Import Characters in the Vault for that file.' };
+            return { ok: false, error: 'That file is not a Bullpen Full Backup.' };
+        }
+        var ks = Object.keys(p.data);
+        if (!ks.length) return { ok: false, error: 'That backup file is empty.' };
+        for (var i = 0; i < ks.length; i++) {
+            if (typeof p.data[ks[i]] !== 'string') return { ok: false, error: 'That backup file has an entry that is not stored text — it may be damaged.' };
+        }
+        return { ok: true, counts: bpBackupCounts(p.data), exportedAt: p.exportedAt || null };
+    }
+    window.bpCollectBackupData = bpCollectBackupData;
+    window.bpBackupCounts = bpBackupCounts;
+    window.bpValidateBackupPayload = bpValidateBackupPayload;
+
+    window.bpBackupRefreshSummary = function() {
+        var el = document.getElementById('bpBackupSummary');
+        if (!el) return;
+        var c = bpBackupCounts(bpCollectBackupData());
+        el.textContent = 'Currently stored: ' + c.heroes + ' hero' + (c.heroes !== 1 ? 'es' : '')
+            + ' · ' + c.campaigns + ' campaign' + (c.campaigns !== 1 ? 's' : '')
+            + ' · ' + c.encounters + ' encounter' + (c.encounters !== 1 ? 's' : '')
+            + ' · ' + c.items + ' iconic item' + (c.items !== 1 ? 's' : '')
+            + ' · ' + c.suits + ' battle suit' + (c.suits !== 1 ? 's' : '')
+            + ' (' + c.keys + ' stored entries in all)';
+    };
+
+    window.bpDownloadFullBackup = function() {
+        var data = bpCollectBackupData();
+        var c = bpBackupCounts(data);
+        if (!c.keys) {
+            if (typeof showAlert === 'function') showAlert('Nothing is stored yet — save a hero or start a campaign first.', 'Nothing to Back Up', '📦');
+            return;
+        }
+        var payload = { app: 'The Bullpen', kind: 'bullpen-full-backup', version: 1, exportedAt: new Date().toISOString(), counts: c, data: data };
+        var text = JSON.stringify(payload);
+        var fname = 'bullpen_full_backup_' + new Date().toISOString().slice(0, 10) + '.json';
+        if (typeof window._bullpenShareOrDownload === 'function') {
+            window._bullpenShareOrDownload(fname, text, 'application/json');
+        } else {
+            var blob = new Blob([text], { type: 'application/json' });
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = fname;
+            a.click();
+            URL.revokeObjectURL(a.href);
+        }
+        if (typeof showNotice === 'function') showNotice('Full backup downloaded — ' + c.heroes + ' heroes, ' + c.campaigns + ' campaigns, ' + c.keys + ' stored entries.');
+    };
+
+    window.bpRestoreFullBackupFile = function(ev) {
+        var file = ev && ev.target && ev.target.files && ev.target.files[0];
+        if (ev && ev.target) ev.target.value = '';
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function() {
+            var parsed;
+            try { parsed = JSON.parse(reader.result); }
+            catch (e) {
+                if (typeof showAlert === 'function') showAlert("Couldn't read that file — make sure it's a Full Backup JSON from this app.", 'Restore Failed', '⛔');
+                return;
+            }
+            var v = bpValidateBackupPayload(parsed);
+            if (!v.ok) {
+                if (typeof showAlert === 'function') showAlert(v.error, 'Restore Failed', '⛔');
+                return;
+            }
+            var when = v.exportedAt ? new Date(v.exportedAt).toLocaleString() : 'an unknown date';
+            var msg = 'Restore the backup from ' + when + '? It holds ' + v.counts.heroes + ' heroes, ' + v.counts.campaigns + ' campaigns and ' + v.counts.keys + ' stored entries. This REPLACES everything currently stored in the app. Download a Full Backup of what you have now first if you want to keep it.';
+            var doRestore = function() {
+                try {
+                    localStorage.clear();
+                    Object.keys(parsed.data).forEach(function(k) { localStorage.setItem(k, parsed.data[k]); });
+                } catch (e) {
+                    if (typeof showAlert === 'function') showAlert('Restore stopped partway — storage may be full. Restore again from a backup file to recover.', 'Restore Failed', '⛔');
+                    return;
+                }
+                if (typeof showAlert === 'function') showAlert('Backup restored. The app will reload so everything opens from the restored data.', 'Restored', '♻️');
+                setTimeout(function() { location.reload(); }, 600);
+            };
+            if (typeof showConfirm === 'function') showConfirm(msg, doRestore, null, 'Replace everything?', '♻️');
+            else if (window.confirm(msg)) doRestore();
+        };
+        reader.readAsText(file);
+    };
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', window.bpBackupRefreshSummary);
+    else window.bpBackupRefreshSummary();
+})();
 </script>
 </body></html>
