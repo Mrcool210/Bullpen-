@@ -42835,7 +42835,9 @@ body .hq button.gold,body #ccDashboard .hq .gold,#hqOverlay .gold,.hq button[ari
 .hq .mast b{color:var(--accent-gold)}
 .hq .hero{position:relative;isolation:isolate;overflow:hidden;background:#1b2941;border-radius:15px;border:1px solid #50627b;margin:16px 0 12px;padding:clamp(18px,3vw,38px);min-height:230px;color:white;box-shadow:0 4px #050811}
 .hq .narr .hero{background:#29264d;--sun:#84efff}
-.hq .hero .photo{position:absolute;right:0;top:0;width:44%;height:100%;object-fit:contain;object-position:65% center;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 24%)}
+.hq .hero .photo{position:absolute;right:0;top:0;width:44%;height:100%;object-fit:cover;object-position:65% 35%;transform:scale(1.2);transform-origin:65% 40%;z-index:-1;-webkit-mask-image:linear-gradient(90deg,transparent,#000 26%);mask-image:linear-gradient(90deg,transparent,#000 26%)}
+.hq .hero::after{content:"";position:absolute;top:0;bottom:0;right:0;width:46%;pointer-events:none;z-index:-1;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='100' viewBox='0 0 56 100'%3E%3Cpath d='M28 66L0 50V16l28-16 28 16v34L28 66zm28-48l-28-16v32l28 16V18zM28 100L0 84V50l28 16v34z' fill='%231b2941' stroke='%23ffcf44' stroke-opacity='.28'/%3E%3C/svg%3E");background-size:56px 100px;-webkit-mask-image:linear-gradient(90deg,#000,transparent 58%);mask-image:linear-gradient(90deg,#000,transparent 58%)}
+.hq .narr .hero::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='100' viewBox='0 0 56 100'%3E%3Cpath d='M28 66L0 50V16l28-16 28 16v34L28 66zm28-48l-28-16v32l28 16V18zM28 100L0 84V50l28 16v34z' fill='%2329264d' stroke='%23ffcf44' stroke-opacity='.28'/%3E%3C/svg%3E")}
 .hq .hero .headline{max-width:56%}
 .hq .hero .hqSecond{opacity:0}
 body #ccDashboard .hq .hero .hqPause,#hqOverlay .hero .hqPause{position:absolute;bottom:8px;right:8px;display:none;background:#081120c9;color:white;border:1px solid #ffffff70;border-radius:50%;width:38px;min-height:38px;padding:0!important}
@@ -43026,7 +43028,7 @@ function homePage(){
  '<div class="tiles">'+list.map(k=>{const [title,sub,i]=tools[k];return btn(icon(i)+'<span>'+title+'<small>'+sub+'</small></span>',k,'tile','style="--t:'+['#ffcf44','#84dbff','#ff8391','#93f5c5'][i%4]+'"')}).join('')+'</div>'+
  row('<strong>Pinned &amp; recent</strong>'+btn('Open Vault →','vault'),'space')+
  (cards.length?'<div class="cards">'+cards.map(x=>btn((art(x.portrait||x.actionPhoto)||'<span class="art">'+esc(heroName(x)[0])+'</span>')+'<strong>'+esc(heroName(x))+'</strong><small>'+(pins.includes(x.vaultId)?'★ ':'')+'Rank '+esc(x.rank)+'</small>','load|'+x.vaultId,'card')).join('')+'</div>':'<p>Open a saved character or tap ☆ Favorite in the Vault to pin one here.</p>')+
- '<div class="panel">'+row('<strong>'+vault.length+' saved characters · '+camps.length+' campaigns</strong>'+btn('What’s new','news'),'space')+(tip?'<p><b>Daily trait · '+esc(tip[0])+'</b><br>'+esc(tip[1])+'</p>':'')+row(btn('Settings','settings')+btn('Clear recent list','clear')+btn('Share character','share'))+'</div></div>';
+ '<div class="panel">'+row('<strong>'+vault.length+' saved characters · '+camps.length+' campaigns</strong>'+btn('What’s new','news'),'space')+(tip?'<p><b>Daily trait · '+esc(tip[0])+'</b><br>'+esc(tip[1].effect)+'</p>':'')+row(btn('Settings','settings')+btn('Clear recent list','clear')+btn('Share character','share'))+'</div></div>';
 
 }
 const steps=['Rank','Identity','Origin','Occupation','Abilities','Powers','Traits & tags','Story & artwork'],routes=['bio','bio','bio','bio','stats','powers','powers','bio'];
