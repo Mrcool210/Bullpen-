@@ -42629,7 +42629,7 @@ body.inkMotion.inkPattern:before{animation:inkDrift 14s linear infinite}
 <script>
 (()=>{
 const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';'),name=c=>esc(c.label||c.baseName||'Guest');
-const opts={enabled:false,dice:true,intro:true,hits:true,portrait:true,powers:true,pages:true,karma:true,shake:false,still:false,theme:'',quotes:{}};
+const opts={enabled:true,dice:true,intro:true,hits:true,portrait:true,powers:true,pages:true,karma:true,shake:false,still:false,theme:'',quotes:{}};
 try{Object.assign(opts,JSON.parse(localStorage.getItem('bpInk1')||'{}'))}catch{}
 const motion=matchMedia('(prefers-reduced-motion: reduce)'),moving=()=>opts.enabled&&!opts.still&&!motion.matches;
 const themes={'Silver Age Comics':['10263e','183b60','ffde38'],'Bronze Age Comics':['281712','412622','ffab64'],'Modern Comics':['0c1120','1c243e','ff5977'],Cosmic:['100e28','25204b','9df0ff'],Noir:['090909','232323','f2f2f2'],'Secret Headquarters':['081821','102c36','4dffd8'],'Mutant Academy':['0c1b39','193466','ffcc24'],'Mystic Arts':['1c0a29','351445','ff97eb'],'Classic Bullpen':['11151e','1e2430','ffce43']};
