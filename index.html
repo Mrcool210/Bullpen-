@@ -5586,8 +5586,8 @@ Galactus normally keeps it on his starship, the Taa II, and can recall it at wil
 <div style="margin-bottom:10px;">
 <label style="font-size:0.7em;color:var(--text-label);font-weight:bold;text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:4px;">Restrictions <span style="font-weight:normal;">(each −1 Power Value; max 1 per type except Obvious)</span></label>
 <label style="display:flex;align-items:center;gap:6px;font-size:0.8em;color:var(--text-sub);margin-bottom:8px;cursor:pointer;">
-<input id="iiWorn" type="checkbox" style="width:auto;margin:0;">
-Item is worn (ring, gauntlet, circlet, etc.) rather than carried — auto-adds a free "Worn" restriction (powers only work while worn) that doesn't cost Power Value
+<input id="iiWorn" type="checkbox" onchange="iiUpdatePV();iiRenderRestrictions()" style="width:auto;margin:0;">
+Worn (ring, gauntlet, armor, etc.) counts as one Unattached restriction. Subtract 1 PV, minimum 1.
 </label>
 <div id="iiRestrictList" style="display:flex;flex-direction:column;gap:5px;"></div>
 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
@@ -12510,7 +12510,7 @@ function recalcSlots() {
         // base name/tier, not exact string, so e.g. an owned Uncanny 1 still discounts
         // a granted Uncanny 4.
         const overlap = iiPowerOverlapCount(allItemPowers, iiCharPowersExcludingItem(name));
-        const adjustedPV = Math.max(1, (d.powerValue || 1) - overlap);
+        const adjustedPV = Math.max(1, (iiItemPV(d)) - overlap);
         itemsCost += adjustedPV;
     });
     currentSlots += itemsCost;
@@ -16164,6 +16164,7 @@ function applyHero(hero) {
     freeMode = hero.freeMode || false;
     _applyFreeModeUI();
     iconicItemsData  = hero.iconicItemsData ? JSON.parse(JSON.stringify(hero.iconicItemsData)) : {};
+    for(const item of Object.values(iconicItemsData))if(item?.worn)item.powerValue=iiItemPV(item);
     charIconicItems  = hero.iconicItems ? [...hero.iconicItems] : [];
     charIconicItemMode = hero.iconicItemMode ? {...hero.iconicItemMode} : {};
     // Backfill "Iconic Item" power entries for older saves that predate auto-add
@@ -24220,7 +24221,7 @@ async function bpModernSheet(doc,h,stats,rank,v,occupation,rows,layout,T,scale){
     if(edition==='noir'){const im=new Image();im.src=face;await im.decode();const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const ctx=cv.getContext('2d');ctx.filter='grayscale(1)';ctx.drawImage(im,0,0);src=cv.toDataURL('image/jpeg',.92)}
     const prop=doc.getImageProperties(src);
     doc.rect(x,y,w,hh,null);doc.clip();doc.discardPath();
-    _pdfDrawCoverImage(doc,src,prop.width/prop.height,x,y,w,hh,_normPhotoPos(h.photoPosX)/100,_normPhotoPos(h.photoPosY)/100,_normPhotoZoom(h.photoZoom)/100)
+    _pdfDrawCoverImage(doc,src,prop.width/prop.height,x,y,w,hh,_normPhotoPos(h.photoPosX)/100,_normPhotoPos(h.photoPosY)/100,Math.max(trading?1:0,_normPhotoZoom(h.photoZoom)/100))
    }catch{box(x,y,w,w,blue);center(x+w/2,y+w/2,'Image unavailable',10,w,white)}
    finally{doc.restoreGraphicsState()}
   }
@@ -25434,14 +25435,9 @@ async function exportCharacterPDF(layout='modern',opts={}) {
 
                 iiList.forEach(iName => {
                     const d = iiData[iName]; if(!d) return;
-                    const pv = d.powerValue || 1;
+                    const pv = iiItemPV(d);
                     const itemNPs = d.narrativePowers || [];
-                    // Worn items (rings, gauntlets, circlets, etc.) automatically carry a
-                    // free Worn restriction — shown here even though it doesn't cost PV,
-                    // same as the equivalent auto-restriction on battle suits.
-                    const rests = d.worn
-                        ? [{ type: 'Worn', desc: 'Powers only work while the item is worn' }, ...(d.restrictions||[])]
-                        : (d.restrictions || []);
+                    const rests=iiRestrictionsFor(d);
 
                     // Pre-calculate wrapped text to get accurate heights
                     const npText   = itemNPs.length ? '✦ '+itemNPs.map(np=>np.name).join(' · ') : '';
@@ -25817,14 +25813,14 @@ async function exportCharacterPDF(layout='modern',opts={}) {
                     giNames.forEach(iName => {
                         const d = giData[iName]; if(!d) return;
                         if (gy > GEAR_BOTTOM - 26) { gearFooter(); newGearPage(); }
-                        const rests = [...(d.worn ? [{type:'Worn', desc:'Powers only work while worn'}] : []), ...(d.restrictions||[])];
+                    const rests=iiRestrictionsFor(d);
                         const grantedPowers = [...(d.powers||[]), ...(d.itemPowers||[])];
 
                         fill(T.gold); rect(PAD, gy, 3, 12, 0);
                         bold(9); txtCol(T.gold);
                         doc.text(iName, PAD+7, gy+9);
                         const iNameW = doc.getTextWidth(iName); // measure while still in the bold font it was drawn in
-                        const metaParts = [`PV ${d.powerValue||1}`];
+                        const metaParts = [`PV ${iiItemPV(d)}`];
                         if(d.origin) metaParts.push(d.origin);
                         if(d.reliance && d.reliance !== 'None') metaParts.push(d.reliance + ' Reliance');
                         norm(6); txtCol(T.sub);
@@ -27566,21 +27562,41 @@ function bpPowerPickCost(name) {
 }
 window.bpPowerPickCost = bpPowerPickCost;
 
-function iiCalcPV(stdPowers, itemPowers, restrictions) {
+// Avengers Expansion pp. 101, 103–104. Handle older sheets and book presets.
+function iiKind(r){return String(typeof r==='string'?r:r?.type||'').trim().toLowerCase()}
+function iiUnattached(r){return ['unattached','worn','carried','driven'].includes(iiKind(r))}
+function iiRestrictionsFor(d){
+ const list=(d.restrictions||[]).map(r=>typeof r==='string'?{type:r,desc:''}:r);
+ const worn=d.worn||list.some(r=>iiKind(r)==='worn');
+ const result=worn?[{type:'Worn',desc:'Powers only work while worn'}]:[];
+ let used=!!worn;
+ for(const r of list){
+  if(iiUnattached(r)){if(used)continue;used=true}
+  result.push(r)
+ }
+ return result
+}
+function iiItemPV(d){
+ if(d.worn&&(d.powers||d.itemPowers))return iiCalcPV(d.powers,d.itemPowers,d.restrictions,true);
+ return d.powerValue||iiCalcPV(d.powers,d.itemPowers,d.restrictions)
+}
+function iiCalcPV(stdPowers, itemPowers, restrictions, worn=false) {
     const pCount = (stdPowers || []).reduce((sum, p) => sum + bpPowerPickCost(p), 0) + (itemPowers || []).length;
-    const rCount = (restrictions || []).length;
+    const rCount=iiRestrictionsFor({restrictions,worn}).length;
     return Math.max(1, pCount - rCount);
 }
 
 function iiUpdatePV() {
-    const pv = iiCalcPV(_iiSelectedPowers, _iiSelectedItemPowers, _iiRestrictions);
+    const worn=document.getElementById('iiWorn').checked;
+    const pv=iiCalcPV(_iiSelectedPowers,_iiSelectedItemPowers,_iiRestrictions,worn);
     const pvEl = document.getElementById('iiPVNum');
     const brEl = document.getElementById('iiPVBreak');
     if(pvEl) pvEl.textContent = pv;
     if(brEl) {
         const p = _iiSelectedPowers.reduce((sum, pow) => sum + bpPowerPickCost(pow), 0) + _iiSelectedItemPowers.length;
-        const r = _iiRestrictions.length;
-        brEl.textContent = p > 0 || r > 0 ? `(${p} power pick${p!==1?'s':''} − ${r} restriction${r!==1?'s':''} = ${p-r}, min 1)` : '';
+        const r=iiRestrictionsFor({restrictions:_iiRestrictions,worn}).length;
+        brEl.textContent = p > 0 || r > 0 ? `(${p} power pick${p!==1?'s':''} − ${r} restriction${r!==1?'s':''} = ${pv} PV, min 1)` : '';
+        if(worn&&_iiRestrictions.some(iiUnattached))brEl.textContent+=' Worn and Unattached count once.';
     }
 }
 
@@ -28067,6 +28083,9 @@ function iiAddRestriction() {
     // Enforce max 1 per type (except Obvious and Custom — a custom restriction is
     // the player's own category, so multiple distinct ones are allowed, same as
     // Obvious restrictions can stack).
+    if(iiUnattached(finalType)&&(document.getElementById('iiWorn').checked||_iiRestrictions.some(iiUnattached))){
+        showAlert('Worn, Carried and Driven count as one Unattached restriction.','Restriction Limit');return;
+    }
     if(!isCustom && finalType !== 'Obvious' && _iiRestrictions.some(r => r.type === finalType && !r.custom)) {
         showAlert(`Only one ${finalType} restriction is allowed per item.`, 'Restriction Limit', '⚠'); return;
     }
@@ -28089,7 +28108,7 @@ function iiRemoveRestriction(idx) {
 function iiRenderRestrictions() {
     const el = document.getElementById('iiRestrictList');
     if(!el) return;
-    if(!_iiRestrictions.length) { el.innerHTML = '<div style="font-size:0.78em;color:var(--text-label);font-style:italic;">No restrictions yet.</div>'; return; }
+    if(!_iiRestrictions.length) { el.innerHTML = '<div style="font-size:0.78em;color:var(--text-label);font-style:italic;">' + (document.getElementById('iiWorn').checked?'Worn · Unattached (−1 PV)':'No restrictions yet.') + '</div>'; return; }
     const TYPE_COLOR = { Access:'#ff9944', Challenging:'#ff4444', Obvious:'#ffcc00', Unattached:'#88ccff', Use:'#88ff88' };
     el.innerHTML = _iiRestrictions.map((r, i) => {
         const col = r.custom ? '#cc88ff' : (TYPE_COLOR[r.type] || '#aaa');
@@ -28115,7 +28134,7 @@ function iiSave(afterSave) {
         const notes     = document.getElementById('iiNotes').value.trim();
         const worn      = !!(document.getElementById('iiWorn') || {}).checked;
         const massProduced = !!(document.getElementById('iiMassProduced') || {}).checked;
-        const pv = iiCalcPV(_iiSelectedPowers, _iiSelectedItemPowers, _iiRestrictions);
+        const pv = iiCalcPV(_iiSelectedPowers, _iiSelectedItemPowers, _iiRestrictions,worn);
         if(_iiEditingName && _iiEditingName !== name) delete iconicItemsData[_iiEditingName];
         iconicItemsData[name] = {
             origin, reliance, dmgMult, range, specialFx, notes, worn, massProduced,
@@ -28191,14 +28210,14 @@ function iiEdit(name) {
     document.getElementById('iiRange').value     = d.range    || '';
     document.getElementById('iiSpecialFx').value = d.specialFx|| '';
     document.getElementById('iiNotes').value     = d.notes    || '';
-    const wornEl = document.getElementById('iiWorn'); if(wornEl) wornEl.checked = !!d.worn;
+    const wornEl = document.getElementById('iiWorn'); if(wornEl) wornEl.checked = !!d.worn || (d.restrictions||[]).some(r=>iiKind(r)==="worn");
     const mpEl = document.getElementById('iiMassProduced'); if(mpEl) mpEl.checked = !!d.massProduced;
     _iiSelectedPowers     = [...(d.powers     || [])];
     _iiSelectedItemPowers = [...(d.itemPowers || [])];
     _iiSelectedTraits     = [...(d.traits     || [])];
     _iiSelectedTags       = [...(d.tags       || [])];
     _iiNarrativePowers    = JSON.parse(JSON.stringify(d.narrativePowers || []));
-    _iiRestrictions       = JSON.parse(JSON.stringify(d.restrictions || []));
+    _iiRestrictions = (d.restrictions||[]).filter(r=>iiKind(r)!=='worn').map(r=>typeof r==='string'?{type:r,desc:''}:{...r});
     _iiEditingName        = name;
     iiPopulateOriginSelect();
     iiPopulateNpTemplateSelect();
@@ -28269,7 +28288,7 @@ function iiAddToChar(name) {
         const d = iconicItemsData[name];
         const allItemPowers = [...(d.powers || []), ...(d.itemPowers || [])];
         const overlap = iiPowerOverlapCount(allItemPowers, iiCharPowersExcludingItem(name));
-        const adjustedPV = Math.max(1, (d.powerValue || 1) - overlap);
+        const adjustedPV = Math.max(1, (iiItemPV(d)) - overlap);
         confirmRankForCost(adjustedPV, name, () => _iiAddToCharConfirmed(name));
     } else {
         showAlert(`"${name}" is already on your character.`, 'Already Added', 'ℹ');
@@ -28361,7 +28380,7 @@ function renderIconicItemsList() {
         const d = iconicItemsData[name];
         if(!d) return `<div style="background:var(--bg-inset);border:1px solid #660000;border-radius:5px;padding:8px 12px;font-size:0.82em;color:#ff6666;">⚠ Missing data for "${name}" — item may have been deleted from workshop.</div>`;
         const mode = iiGetItemMode(name);
-        const pv = d.powerValue || iiCalcPV(d.powers||[], d.itemPowers||[], d.restrictions||[]);
+        const pv=iiItemPV(d);
         const allItemPowers = [...(d.powers||[]), ...(d.itemPowers||[])];
         const overlap = iiPowerOverlapCount(allItemPowers, iiCharPowersExcludingItem(name));
         const adjustedPV = Math.max(1, pv - overlap);
@@ -28371,7 +28390,7 @@ function renderIconicItemsList() {
                 ? `PV ${pv} − ${overlap} owned = <strong style="color:#44ff88;">${adjustedPV} slots used</strong>`
                 : `<strong style="color:var(--accent-gold);">${pv} slots used</strong>`;
         const safeN = name.replace(/'/g,"\\'");
-        const restrictBadges = (d.restrictions||[]).map(r => {
+        const restrictBadges = iiRestrictionsFor(d).map(r => {
             const col = TYPE_COLOR[r.type] || '#aaa';
             return `<span style="font-size:0.65em;background:rgba(0,0,0,0.3);border:1px solid ${col};color:${col};border-radius:3px;padding:1px 5px;">${r.type}: ${r.desc}</span>`;
         }).join(' ');
@@ -28762,18 +28781,18 @@ function iiRenderWorkshopList() {
     el.innerHTML = `<div style="font-size:0.7em;color:var(--text-label);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;">Workshop Items</div>`
     + names.map(name => {
         const d = iconicItemsData[name];
-        const pv = d.powerValue || 1;
+        const pv = iiItemPV(d);
         const onChar = charIconicItems.includes(name);
         const safeN = name.replace(/'/g,"\\'");
         const allPowers = [...(d.powers||[]), ...(d.itemPowers||[])];
-        const restrictBadges = (d.restrictions||[]).map(r => {
+        const restrictBadges = iiRestrictionsFor(d).map(r => {
             const col = TYPE_COLOR[r.type] || '#aaa';
             return `<span style="font-size:0.65em;background:rgba(0,0,0,0.3);border:1px solid ${col};color:${col};border-radius:3px;padding:1px 5px;">${r.type}: ${r.desc}</span>`;
         }).join(' ');
         return `<div style="background:var(--bg-dark);border:1px solid var(--accent-gold);border-left:3px solid var(--accent-gold);border-radius:5px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <div>
                 <strong style="font-size:0.88em;color:var(--accent-gold);">${name}</strong>
-                <span style="font-size:0.7em;color:var(--text-sub);margin-left:6px;">PV ${pv} · ${allPowers.length} power${allPowers.length!==1?'s':''} · ${(d.restrictions||[]).length} restriction${(d.restrictions||[]).length!==1?'s':''}</span>
+                <span style="font-size:0.7em;color:var(--text-sub);margin-left:6px;">PV ${pv} · ${allPowers.length} power${allPowers.length!==1?'s':''} · ${iiRestrictionsFor(d).length} restriction${iiRestrictionsFor(d).length!==1?'s':''}</span>
                 ${allPowers.length ? `<div style="font-size:0.72em;color:var(--accent2);margin-top:3px;">⚡ ${allPowers.join(' · ')}</div>` : ''}
                 ${restrictBadges ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:3px;">${restrictBadges}</div>` : ''}
             </div>
@@ -28812,7 +28831,7 @@ function iiRenderRef() {
 
 // ── ICONIC ITEM VAULT (cross-character storage) ──────────────────────────────
 function getItemVault() {
-    try { return JSON.parse(_lsGet('m616itemVault') || '[]'); } catch(e) { return []; }
+    try { return JSON.parse(_lsGet('m616itemVault') || '[]').map(d=>d?.worn?{...d,powerValue:iiItemPV(d)}:d); } catch(e) { return []; }
 }
 function saveItemVault(list) {
     _lsSet('m616itemVault', JSON.stringify(list));
@@ -28911,7 +28930,7 @@ function iiRenderVault() {
         const { name } = entry;
         const pv = entry.powerValue || 1;
         const allP = [...(entry.powers||[]), ...(entry.itemPowers||[])];
-        const rests = entry.restrictions || [];
+        const rests=iiRestrictionsFor(entry);
         const safeN = name.replace(/'/g, "\\'");
         const alreadyInWorkshop = !!iconicItemsData[name];
         const restrictTags = rests.map(r => {
@@ -30540,13 +30559,13 @@ body.bp2-play-mode #bp2ControlCenter { box-shadow:0 0 22px var(--primary-glow); 
                         giNames.forEach(iName => {
                             const d = giData[iName]; if(!d) return;
                             if (gy > GEAR_BOTTOM - 26) { gearFooter(); newGearPage(); }
-                            const rests = [...(d.worn ? [{type:'Worn', desc:'Powers only work while worn'}] : []), ...(d.restrictions||[])];
+                    const rests=iiRestrictionsFor(d);
                             const grantedPowers = [...(d.powers||[]), ...(d.itemPowers||[])];
                             fill(T.gold); rect(PAD, gy, 3, 12, 0);
                             font('bold',9); txt(T.gold);
                             doc.text(iName, PAD+7, gy+9);
                             const iNameW = doc.getTextWidth(iName); // measure while still in the bold font it was drawn in
-                            const metaParts = [`PV ${d.powerValue||1}`];
+                            const metaParts = [`PV ${iiItemPV(d)}`];
                             if(d.origin) metaParts.push(d.origin);
                             if(d.reliance && d.reliance !== 'None') metaParts.push(d.reliance + ' Reliance');
                             font('normal',6); txt(T.sub);
@@ -38097,7 +38116,7 @@ function _bpAddIconicItemToChar(name, cb, labelSuffix) {
     var overlap = (typeof iiPowerOverlapCount === 'function' && typeof iiCharPowersExcludingItem === 'function')
         ? iiPowerOverlapCount(allItemPowers, iiCharPowersExcludingItem(name))
         : allItemPowers.filter(function(p) { return charP.includes(p); }).length;
-    var adjustedPV = Math.max(1, (d.powerValue || 1) - overlap);
+    var adjustedPV = Math.max(1, (iiItemPV(d)) - overlap);
     var label = name + (labelSuffix || '');
     confirmRankForCost(adjustedPV, label,
         function() { _iiAddToCharConfirmed(name); cb(true); },
@@ -45418,8 +45437,7 @@ bpLoadLook(bpPinned)
 #bpVault31 .foil.withArt31 .plate{inset:auto 0 7%;padding:22% 4% 5%;background:linear-gradient(transparent,#031023ed 45%,#050e20);text-shadow:0 2px 4px #000}
 #bpVault31 .withArt31 .packMark31{margin-bottom:4%;padding-bottom:3%;font-size:11cqi}
 #bpVault31 .withArt31 .plate strong{font-size:clamp(14px,9cqi,21px);-webkit-line-clamp:3}
-#bpVault31 .foil.withArt31 img{top:7%;height:69%;object-fit:contain}
-#bpVault31 .foil.withArt31 .artFill31{height:86%;object-fit:cover;filter:blur(9px) brightness(.65);transform:scale(1.14)}
+#bpVault31 .foil.withArt31 img,:is(#bpVault31,#cvSection) .front31>img{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:cover;display:block}
 .foil .ticket{top:10%!important}
 .foil .seal{position:absolute;inset:0;background:linear-gradient(115deg,#fff4,transparent 28%,#71fdff35 42%,#ffbbed33 51%,transparent 60%,#fff3);box-shadow:inset 8px 0 10px #fff3,inset -9px 0 10px #0006}
 @keyframes ripTop{to{transform:translate(35%,-130%) rotate(19deg);opacity:0}}
@@ -45730,7 +45748,7 @@ function makeFace(h){
  const front=btn('',()=>front.setAttribute('aria-pressed',String(front.getAttribute('aria-pressed')!=='true')));
  front.className='front31';shine(front);front.setAttribute('aria-label','Flip '+name(h));front.setAttribute('aria-pressed','false');
  const [base,accent]=colors(h);front.style.setProperty('--glint',accent);front.style.setProperty('--base',base);
- const pic=photo(h)?el('img'):el('span',name(h).split(/[- ]+/).slice(0,2).map(w=>w[0]).join('').toUpperCase());if(photo(h)){pic.alt='';pic.loading='lazy';pic.src=photo(h);pic.style.objectPosition=(h.photoPosX??50)+'% '+(h.photoPosY??50)+'%'}else pic.className='blank31';
+ const pic=photo(h)?el('img'):el('span',name(h).split(/[- ]+/).slice(0,2).map(w=>w[0]).join('').toUpperCase());if(photo(h)){pic.alt='';pic.loading='lazy';pic.src=photo(h);pic.style.objectPosition=_normPhotoPos(h.photoPosX)+'% '+_normPhotoPos(h.photoPosY)+'%'}else pic.className='blank31';
  const back=el('span');back.className='back31';back.append(el('strong',name(h)));
  for(const k of attributes){let l=el('div',k.toUpperCase());l.className='bar31';l.append(el('b',h.stats?.[k]??0));back.append(l)}
  back.append(el('small',(h.powers||[]).length+' powers · '+(h.teams||h.origin||'Solo')));
@@ -45801,7 +45819,9 @@ function drawPacks(root){
  const img=el('img');img.alt='';
  img.onload=()=>{
  b.classList.add('withArt31');
- const fill=img.cloneNode();fill.className='artFill31';b.prepend(fill,img)
+ const source=members.find(h=>photo(h)===pic);
+ if(source)img.style.objectPosition=_normPhotoPos(source.photoPosX)+'% '+_normPhotoPos(source.photoPosY)+'%';
+ b.prepend(img)
  };
  img.src=pic
  }
@@ -45904,7 +45924,7 @@ $('Book').onclick=async()=>{
  const x=22+i%2*289,y=39+Math.floor(i%4/2)*370,[base,accent]=colors(h);
  doc.setFillColor(base);doc.rect(x,y,279,357,'F');doc.setFillColor(accent);doc.rect(x,y,279,5,'F');
  label(x+10,y+23,(f.has(h.vaultId)?'FAVORITE   /   ':'')+num(h)+'     RANK '+(h.rank||1),11,256,accent);
- if(photo(h)){const p=doc.getImageProperties(photo(h)),frame=h.pdfFrames?.trading||h;_pdfDrawCoverImage(doc,photo(h),p.width/p.height,x+9,y+32,261,186,_normPhotoPos(frame.photoPosX)/100,_normPhotoPos(frame.photoPosY)/100,_normPhotoZoom(frame.photoZoom)/100)}
+ if(photo(h)){const p=doc.getImageProperties(photo(h)),frame=h.pdfFrames?.trading||h;_pdfDrawCoverImage(doc,photo(h),p.width/p.height,x+9,y+32,261,186,_normPhotoPos(frame.photoPosX)/100,_normPhotoPos(frame.photoPosY)/100,Math.max(1,_normPhotoZoom(frame.photoZoom)/100))}
  else label(x+46,y+155,name(h).slice(0,2).toUpperCase(),87,187,accent);
  label(x+10,y+245,name(h).toUpperCase(),22,258,accent);label(x+10,y+264,h.teams||h.realName||h.origin||'Solo',11,258,'#ffffff');
  attributes.forEach((k,j)=>{const dx=x+10+(j%3)*87,dy=y+286+Math.floor(j/3)*35;label(dx,dy,k.toUpperCase(),9,78,accent);label(dx,dy+16,h.stats?.[k]??0,15,78,'#ffffff')});
@@ -45920,6 +45940,7 @@ function sync(){controls.forEach(c=>c.nextElementSibling.textContent=c.value+'%'
 function setValues(o){$('X').value=o.photoPosX??50;$('Y').value=o.photoPosY??50;$('Z').value=o.photoZoom??100;sync()}
 function change(){
  const h=pdfSubject(),l=layout.value;page=1;
+ $('Z').min=l==='trading'?'100':'50';
  hasImage=!!(h.portrait||(['feature','modern','trading','profile'].includes(l)&&h.actionPhoto));
  $('Adjust').hidden=!hasImage;
  setValues(draft[l]||h.pdfFrames?.[l]||h);queue()
