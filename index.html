@@ -3472,11 +3472,9 @@ body.bp-command-center #ccDashboard button:focus-visible,body.bp-command-center 
         🗃 <span>Vault</span>
       </button>
       <button id="topBarExportBtn" onclick="openExportModal()" title="Export PDF Sheet">
-        🖨 <span>PDF</span>
+        <span>Export PDF</span>
       </button>
-      <button id="topBarPreviewBtn" onclick="openPdfPreview(_exportLayout)" title="Preview PDF Sheet">
-        👁 <span>Preview</span>
-      </button>
+
     </div>
     <div style="display:flex;flex-direction:column;min-width:0;width:100%;text-align:center;">
       <div class="top-title" id="topBarTitle">🛡 The Bullpen 3.1.0</div>
@@ -3526,6 +3524,7 @@ body.bp-command-center #ccDashboard button:focus-visible,body.bp-command-center 
             <div id="bullpenVersionStamp" style="font-size:0.58em;color:var(--text-label);margin-top:4px;">Build 3.1.0</div>
           </div>
         </div>
+        <button type="button" class="directPdf" onclick="openExportModal()">Export PDF</button>
         <!-- Create New Hero CTA -->
         <button type="button" id="createHeroCtaBtn" onclick="openCreateHeroModeModal()">
           <span class="cta-icon">✨</span><span>Create New Hero</span>
@@ -6106,7 +6105,7 @@ Item is worn (ring, gauntlet, circlet, etc.) rather than carried — auto-adds a
 <button onclick="saveProgressToVault()">💾 Save to Vault</button>
 <button onclick="saveHeroOverwrite()" style="background:#1a3300; border:1px solid #446600;" title="Overwrite an existing vault save">💾 Overwrite Save</button>
 <button onclick="exportHero()">📤 Export JSON</button>
-<button onclick="openExportModal()" style="background:#7a2200;">🖨 Export PDF Sheet</button>
+
 <label class="btn-file-label" for="importHero" style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;box-sizing:border-box;background:var(--primary);color:var(--text-main);padding:14px 18px;border-radius:8px;font-weight:bold;cursor:pointer;text-transform:uppercase;text-align:center;font-size:0.88em;letter-spacing:1px;min-height:48px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;margin:0;">
   📥 Import JSON
   <input accept=".json,application/json" id="importHero" style="display:none;" type="file">
@@ -8568,8 +8567,8 @@ async function cvViewDetail(i) {
         (h.personality ? '<div style="font-size:0.72em;font-weight:bold;color:var(--text-label);text-transform:uppercase;letter-spacing:1px;margin:10px 0 4px;">Personality</div><div style="font-size:0.8em;color:var(--text-sub);line-height:1.6;white-space:pre-wrap;">' + cvEsc(h.personality) + '</div>' : '') +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;">' +
         '<button type="button" onclick="cvImport(_cvDetailIdx)" style="width:auto;padding:8px 14px;font-size:0.8em;background:#0a2a44;border:1px solid #446688;color:#88ccff;border-radius:8px;cursor:pointer;">&#x1F4E5; Add to my Vault</button>' +
-        '<button type="button" onclick="cvViewPDF(_cvDetailIdx)" style="width:auto;padding:8px 14px;font-size:0.8em;background:#1a1400;border:1px solid #aa7700;color:#ffcc66;border-radius:8px;cursor:pointer;">&#x1F4C4; View PDF</button>' +
-        '<button type="button" onclick="cvDownloadPDF(_cvDetailIdx)" style="width:auto;padding:8px 14px;font-size:0.8em;background:#7a2200;border:1px solid #cc4400;color:#ffddcc;border-radius:8px;cursor:pointer;">&#x2B07; Download PDF</button>' +
+        '<button type="button" onclick="cvExportSheet(_cvDetailIdx)" style="width:auto;padding:8px 14px;font-size:0.8em;background:#1a1400;border:1px solid #aa7700;color:#ffcc66;border-radius:8px;cursor:pointer;">&#x1F4C4; Export PDF</button>' +
+
         '<button type="button" onclick="document.getElementById(\'cvDetail\').style.display=\'none\';" style="width:auto;padding:8px 14px;font-size:0.8em;background:var(--bg-inset);border:1px solid var(--border);color:var(--text-sub);border-radius:8px;cursor:pointer;">Close</button>' +
         '</div></div>';
     try { panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
@@ -8628,21 +8627,9 @@ async function cvTempLoad(entry, action) {
         if (typeof showNotice === 'function') showNotice('Your hero has been restored.');
     }
 }
-function cvViewPDF(i) {
-    var entry = _cvFiltered[i];
-    if (!entry) return;
-    cvTempLoad(entry, async function () {
-        if (typeof window.openPdfPreview === 'function') await window.openPdfPreview(_exportLayout);
-        else if (typeof showAlert === 'function') showAlert('PDF preview is not available right now.', 'Unavailable', '\u26A0\uFE0F');
-    });
-}
-function cvDownloadPDF(i) {
-    var entry = _cvFiltered[i];
-    if (!entry) return;
-    cvTempLoad(entry, async function () {
-        if (typeof exportCharacterPDF === 'function') await exportCharacterPDF(_exportLayout);
-        else if (typeof showAlert === 'function') showAlert('PDF export is not available right now.', 'Unavailable', '\u26A0\uFE0F');
-    });
+function cvExportSheet(i){
+ const entry=_cvFiltered[i];
+ if(entry)cvTempLoad(entry,()=>window.openExportModal({communityHero:structuredClone(collectHero())}));
 }
 
 // One sheet for file sharing, compatible codes and Community Vault submissions.
@@ -23378,19 +23365,14 @@ let _exportLayout = 'modern';
 
 function openExportModal() {
     window.bpFX?.play('page');
-    _exportLayout = 'standard';
-    document.getElementById('layoutStandard').style.borderColor = 'var(--accent-gold)';
-    document.getElementById('layoutStandard').style.background   = 'rgba(255,204,0,0.08)';
-    document.getElementById('layoutShowcase').style.borderColor = 'var(--accent)';
-    document.getElementById('layoutShowcase').style.background   = '';
-    document.getElementById('layoutDossier').style.borderColor = 'var(--accent)';
-    document.getElementById('layoutDossier').style.background   = '';
+    selectLayout(_exportLayout||'modern');
     const m = document.getElementById('exportModal');
     m.style.display = 'flex';
     if (typeof _syncActionPhotoExportToggle === 'function') _syncActionPhotoExportToggle();
 }
 function closeExportModal() {
     document.getElementById('exportModal').style.display = 'none';
+    communitySheet=null;pdfPack=null;
 }
 const LAYOUT_DESCRIPTIONS = {
     modern:'One-page character sheet with an angled portrait, ability cards, power sources and full descriptions.',
@@ -23417,42 +23399,51 @@ function selectLayout(layout) {
     });
     updateLayoutDesc(layout);
 }
-function confirmExport() {
-    closeExportModal();
-    exportCharacterPDF(_exportLayout);
+let communitySheet=null;
+let pdfPack=null;
+function pdfSubject(){return pdfPack?structuredClone(pdfPack.members[pdfPack.index]):communitySheet?structuredClone(communitySheet):collectHero()}
+async function packDocument(pack,layout,active){
+ const pdf=await PDFLib.PDFDocument.create(),pages=[];
+ const accent=document.getElementById('bpSheetAccent').value;
+ for(const [i,h] of pack.members.entries()){
+  if(!active())return;
+  document.getElementById('sheetProgress').textContent='Building pack '+(i+1)+' / '+pack.members.length;
+  const doc=await exportCharacterPDF(layout,{preview:true,member:h,accent});
+  if(!doc||!active())return;
+  const src=await PDFLib.PDFDocument.load(doc.output('arraybuffer'));
+  for(const pg of await pdf.copyPages(src,src.getPageIndices())){pdf.addPage(pg);pages.push(i)}
+ }
+ pack.pages=pages;
+ return new Blob([await pdf.save()],{type:'application/pdf'})
 }
-// Share the character sheet PDF via the system share sheet (mobile) or
-// download it (desktop). Reuses the PDF-preview capture pattern:
-// exportCharacterPDF hands back the doc instead of saving it.
-async function shareCharacterPDF() {
-    closeExportModal();
-    try {
-        if(typeof showNotice === 'function') showNotice('Preparing PDF to share...');
-        const JsPDF = await loadJsPDF();
-        window._pdfCaptureMode = true;
-        window._pdfCaptureDoc = null;
-        try { await exportCharacterPDF(_exportLayout || 'standard'); }
-        finally { window._pdfCaptureMode = false; }
-        const doc = window._pdfCaptureDoc;
-        window._pdfCaptureDoc = null;
-        if(!doc) throw new Error('PDF generation did not complete.');
-        const blob = doc.output('blob');
-        const hero = (typeof collectHero === 'function') ? collectHero() : {};
-        const base = String(hero.heroName || hero.realName || 'character').replace(/\s+/g,'_').replace(/[^a-zA-Z0-9_]/g,'');
-        const filename = base + ((_exportLayout === 'dossier') ? '_dossier.pdf' : '_sheet.pdf');
-        if(typeof window._bullpenShareOrDownload === 'function') {
-            window._bullpenShareOrDownload(filename, blob, 'application/pdf');
-        } else {
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = filename;
-            document.body.appendChild(a); a.click(); a.remove();
-            setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-        }
-    } catch(err) {
-        console.error(err);
-        if(typeof showAlert === 'function') showAlert('PDF share failed:\n' + (err && err.message || err), 'Share Error', '❌');
-    }
+function sheetFilename(hero,layout){
+ const base=String(hero.heroName||hero.realName||'character').trim().replace(/[\\/:*?"<>|\s]+/g,'_');
+ return base+(layout==='quickref'?'_quick_ref':layout==='dossier'?'_dossier':'_sheet')+'.pdf';
+}
+function buildSheet(layout,preview=false){
+ const hero=pdfSubject();
+ return layout==='quickref'?exportQuickReferencePDF({hero}):exportCharacterPDF(layout,{hero,preview});
+}
+function saveSheetBlob(blob,filename){
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(blob);link.download=filename;
+ document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+}
+async function confirmExport(share=false){
+ const modal=document.getElementById('exportModal');
+ if(modal.dataset.busy)return;
+ modal.dataset.busy='1';
+ try{
+  const file=sheetFilename(pdfSubject(),_exportLayout);
+  const doc=await buildSheet(_exportLayout);
+  if(!doc)return;
+  const blob=doc.output('blob');
+  if(share&&window._bullpenShareOrDownload)await window._bullpenShareOrDownload(file,blob,'application/pdf');
+  else saveSheetBlob(blob,file);
+  closeExportModal()
+ }catch(err){showNotice('PDF export failed. '+err.message)}
+ finally{delete modal.dataset.busy}
 }
 // Whether the "Extra Detailed Mode" checkbox in the export modal is currently checked.
 // Despite the function name (kept for compatibility with existing call sites),
@@ -24637,7 +24628,7 @@ async function exportCharacterPDF(layout='modern',opts={}) {
          ? (opts.proof&&baseInk===pdfThemes.wanted?pdfThemes.shield:baseInk)
          : window.bpProofPalette(opts.proof||window.bpClassicPick,baseInk);
         const PDF_FONT_SCALE = (typeof getPdfFontScale === 'function') ? getPdfFontScale() : 1;
-        const hero = opts.member?structuredClone(opts.member):collectHero();
+        const hero = opts.member?structuredClone(opts.member):opts.hero||collectHero();
         const framing=opts.frame||hero.pdfFrames?.[layout];
         if(framing)Object.assign(hero,framing);
         hero.proofInk=opts.proof;hero.bpPreview31=!!opts.preview;hero.packAccent=opts.accent;
@@ -25870,13 +25861,7 @@ async function exportCharacterPDF(layout='modern',opts={}) {
 
         const wp=pdfWantedPosterSettings(), pair=T===pdfThemes.wanted;
         if(pair||wp.include)await drawWantedSheets(doc,hero,{...wantedStats,rank:rankRaw,values:r3items,traits:allTraits,tags:allTags,powers:allPowers,occ:occValue},pair,wp.type,window._pdfExportTheme==="wanted2");
-        if(opts.preview)return doc;
-        if (window._pdfCaptureMode) {
-            window._pdfCaptureDoc = doc;
-        } else {
-            doc.save(filename);
-            showNotice("✅ PDF exported: " + filename);
-        }
+        return doc;
 
     } catch(err) {
         console.error(err);
@@ -29405,7 +29390,7 @@ function ctagRenderVault() {
 <div id="exportModal" onclick="if(event.target===this)closeExportModal()" style="display:none; position:fixed; top:0;right:0;bottom:0;left:0;inset:0; background:rgba(0,0,0,0.75); z-index:9999; align-items:center; justify-content:center;">
 <div style="background:var(--bg-card); border:2px solid var(--accent-gold); border-radius:12px; padding:28px 32px; max-width:520px; width:90%; max-height:85vh; overflow-y:auto; box-shadow:0 8px 40px rgba(0,0,0,0.6); position:relative;">
 <button type="button" onclick="closeExportModal()" aria-label="Close" title="Close" style="position:absolute;top:12px;right:12px;width:40px;height:40px;min-height:40px;padding:0;border-radius:10px;border:1px solid var(--border);background:var(--bg-inset);color:var(--text-main);font-size:1.25em;font-weight:800;line-height:1;cursor:pointer;z-index:2;touch-action:manipulation;width:40px;">✕</button>
-<h2 style="margin:0 40px 4px 0; color:var(--accent-gold); font-size:1.2em;">Save character sheet</h2>
+<h2 style="margin:0 40px 4px 0; color:var(--accent-gold); font-size:1.2em;">Export PDF</h2>
 <p style="color:var(--text-sub); font-size:0.78em; margin:0 0 14px;">Pick a layout and theme, then preview or save.</p>
 
 
@@ -29438,13 +29423,10 @@ function ctagRenderVault() {
 <option value="menu" selected>Match Bullpen menus</option><option value="#c2f54b">3.0 — Original (light and lime)</option><option value="#ffce53">Gold</option><option value="#75e3ff">Ice blue</option><option value="#ff9887">Coral</option><option value="#dbb4ff">Lavender</option><option value="theme">Use Color Style accent</option>
 </select></label>
 <small>Adaptive fits the text first. Compact allows smaller type. If a sheet still needs more pages, Bullpen asks before continuing. Wanted styles use their own templates.</small></div>
-<details><summary style="padding:10px 0;cursor:pointer">Wanted templates &amp; original colour controls</summary><div id="pdfThemePicker" style="margin-bottom:16px;">
-  <div style="font-size:0.72em; font-weight:bold; color:var(--text-label); text-transform:uppercase; letter-spacing:1px; margin-bottom:6px;">🎨 Color Style</div>
-  <button type="button" onclick="openPdfThemeModal()" style="width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg-inset); color:var(--text-main); font-size:0.8em; cursor:pointer; min-height:44px;">
-    <span id="pdfThemeCurrentLabel" style="min-width:0;white-space:normal;font-weight:bold;">(this export only)</span>
-    <span style="color:var(--text-sub); font-size:0.85em; white-space:nowrap;">Change ›</span>
-  </button>
-</div></details>
+<label id="posterEdition">Wanted posters
+<select style="width:100%;min-height:44px" id="posterChoice" onchange="selectPdfExportTheme(this.value)">
+<option value="">Off</option><option value="wanted">Deadlydeerman’s Wanted Posters 1.0</option><option value="wanted2">Deadlydeerman’s Wanted Posters 2.0</option>
+</select></label>
 
 <details><summary style="padding:14px 0;cursor:pointer">Typography, extra pages &amp; Wanted posters</summary><details id="pdfFontDetails" style="margin-bottom:16px;">
   <summary style="cursor:pointer; font-size:0.72em; font-weight:bold; color:var(--text-label); text-transform:uppercase; letter-spacing:1px; list-style:none;">🔠 Font Size <span id="pdfFontScaleLabel" style="text-transform:none; font-weight:normal; letter-spacing:0; color:var(--text-sub);">100%</span></summary>
@@ -29473,7 +29455,7 @@ function ctagRenderVault() {
 
 <label style="display:flex; align-items:flex-start; gap:16px; font-size:0.78em; color:var(--text-sub); margin-bottom:8px; cursor:pointer;">
   <input id="pdfIncludeWantedPage" type="checkbox" style="width:auto; margin:2px 0 0 0; flex-shrink:0;">
-  <span>Add a Wanted back to another sheet style. In Color Style, Deadlydeerman’s Wanted Posters 1.0 includes the original sheet and poster. 2.0 adds a revised sheet, Notes and a separate Powers &amp; Abilities page.</span>
+  <span>Add a Wanted back to another sheet style. Deadlydeerman’s Wanted Posters 1.0 includes the original sheet and poster. 2.0 adds a revised sheet, Notes and a separate Powers &amp; Abilities page.</span>
 </label>
 
 <div style="display:flex; align-items:center; gap:8px; font-size:0.78em; color:var(--text-sub); margin:0 0 16px 34px;">
@@ -29509,7 +29491,7 @@ function ctagRenderVault() {
 <a id="bpSheetSave" hidden style="color:var(--accent-gold);font-weight:bold;line-height:3">Download filled PDF</a>
 </section></details><div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; align-items:center; position:sticky; bottom:-28px; margin:0 -32px -28px; padding:12px 32px 28px; background:var(--bg-card);">
 <button onclick="closeExportModal()" style="background:var(--bg-inset); color:var(--text-sub); border:1px solid var(--border); padding:10px 16px; border-radius:8px; cursor:pointer; min-height:44px; font-size:0.82em;">Cancel</button>
-<button onclick="closeExportModal(); openPdfPreview(_exportLayout);" style="background:var(--bg-card); color:var(--text-main); border:1px solid var(--border-light);
+<button onclick="document.getElementById('exportModal').style.display='none';openPdfPreview(_exportLayout);" style="background:var(--bg-card); color:var(--text-main); border:1px solid var(--border-light);
          padding:10px 16px; border-radius:8px; cursor:pointer; min-height:44px;
          font-size:0.82em; font-weight:bold;">
   👁 Preview
@@ -29519,7 +29501,7 @@ function ctagRenderVault() {
          min-height:44px; font-size:0.82em;">
   Save PDF
 </button>
-<button onclick="shareCharacterPDF()" title="Share the PDF via your device's share sheet" style="background:var(--bg-card); color:var(--text-main); border:1px solid var(--border-light);
+<button onclick="confirmExport(true)" title="Share the PDF via your device's share sheet" style="background:var(--bg-card); color:var(--text-main); border:1px solid var(--border-light);
          padding:10px 16px; border-radius:8px; cursor:pointer; min-height:44px;
          font-size:0.82em; font-weight:bold;">
   📤 Share
@@ -29528,22 +29510,14 @@ function ctagRenderVault() {
 </div>
 </div>
 
-<!-- PDF Color Style Modal (popup theme picker for the export sheet) -->
-<div id="pdfThemeModal" onclick="if(event.target===this)closePdfThemeModal()" style="display:none; position:fixed; top:0;right:0;bottom:0;left:0;inset:0; background:rgba(0,0,0,0.75); z-index:10002; align-items:center; justify-content:center;">
-<div style="background:var(--bg-card); border:2px solid var(--accent-gold); border-radius:12px; padding:24px 24px 20px; max-width:420px; width:90%; max-height:80vh; overflow-y:auto; box-shadow:0 8px 40px rgba(0,0,0,0.6); position:relative;">
-<button type="button" onclick="closePdfThemeModal()" aria-label="Close" title="Close" style="position:absolute;top:12px;right:12px;width:40px;height:40px;min-height:40px;padding:0;border-radius:10px;border:1px solid var(--border);background:var(--bg-inset);color:var(--text-main);font-size:1.25em;font-weight:800;line-height:1;cursor:pointer;z-index:2;">✕</button>
-<h2 style="margin:0 40px 4px 0; color:var(--accent-gold); font-size:1.1em;">🎨 Color Style</h2>
-<p style="color:var(--text-sub); font-size:0.76em; margin:0 0 14px;">Pick a palette for this PDF export only — it won't change your app theme.</p>
-<div id="pdfThemeGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;"></div>
-</div>
-</div>
+
 
 <!-- ── PDF PREVIEW MODAL ──────────────────────────────────────────────────── -->
 <div id="pdfPreviewModal" style="display:none;position:fixed;top:0;right:0;bottom:0;left:0;inset:0;
      background:rgba(0,0,0,0.92);z-index:10001;flex-direction:column;">
 
   <!-- Top bar -->
-  <div style="flex-shrink:0;display:flex;align-items:center;justify-content:space-between;
+  <div style="flex-shrink:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
               padding:calc(var(--safe-top,0px) + 10px) 14px 10px;
               background:var(--bg-panel);border-bottom:1px solid var(--border);
               min-height:52px;gap:10px;">
@@ -29558,14 +29532,14 @@ function ctagRenderVault() {
         min-height:38px;padding:6px 14px;font-size:0.76em;font-weight:bold;
         background:var(--bg-card);color:var(--text-main);border:1px solid var(--border-light);
         border-radius:8px;cursor:pointer;-webkit-tap-highlight-color:transparent;">
-        ↗ Open Tab
+        Open Tab
       </button>
       <button id="pdfPreviewDownloadBtn" onclick="pdfPreviewDownload()" style="min-height:38px;padding:6px 14px;font-size:0.76em;font-weight:bold;
                background:var(--primary);color:#fff;border:none;border-radius:8px;
                cursor:pointer;-webkit-tap-highlight-color:transparent;">
-        ⬇ Save PDF
+        Save PDF
       </button>
-      <button onclick="closePdfPreview()" style="min-height:38px;min-width:38px;padding:6px 10px;font-size:1em;
+      <button onclick="closePdfPreview()" aria-label="Close preview" style="min-height:38px;min-width:38px;padding:6px 10px;font-size:1em;
                background:var(--bg-card);color:var(--text-sub);
                border:1px solid var(--border);border-radius:8px;cursor:pointer;
                -webkit-tap-highlight-color:transparent;">✕</button>
@@ -29573,37 +29547,26 @@ function ctagRenderVault() {
   </div>
 
   <!-- Loading state -->
-  <div id="pdfPreviewLoading" style="flex:1;display:flex;flex-direction:column;
+  <div id="sheetSwitch">
+<label>Layout<select id="liveLayout"></select></label>
+<label>Theme<select id="liveTheme"></select></label>
+</div>
+<div id="previewTools"><button type="button" id="liveFrame" onclick="bpSheet31()">Adjust photo</button><button type="button" id="liveSettings" onclick="closePdfPreview(true)">More options</button></div>
+<div id="pdfPreviewLoading" style="flex:1;display:flex;flex-direction:column;
        align-items:center;justify-content:center;gap:16px;color:var(--text-sub);">
     <div id="pdfPreviewSpinner" style="width:40px;height:40px;border:3px solid var(--border);
          border-top-color:var(--primary);border-radius:50%;
          animation:pdfSpin 0.8s linear infinite;"></div>
-    <div style="font-size:0.82em;">Building PDF preview…</div>
+    <div style="font-size:0.82em;" id="sheetProgress">Building PDF preview…</div>
   </div>
 
-  <!-- PDF iframe (shown once loaded) -->
-  <iframe id="pdfPreviewFrame" style="display:none;flex:1;border:none;width:100%;background:#525659;" title="PDF Preview">
-  </iframe>
-
-  <!-- Fallback for WebViews that block blob URLs in iframes -->
-  <div id="pdfPreviewFallback" style="display:none;flex:1;overflow-y:auto;
-       padding:20px;display:flex;flex-direction:column;align-items:center;gap:14px;">
-    <div style="font-size:0.82em;color:var(--text-sub);text-align:center;
-                max-width:320px;line-height:1.6;">
-      Inline preview isn't available in this browser.<br>
-      Try opening it in a new tab, or use <strong style="color:var(--primary);">Save PDF</strong> to download it.
+  <div id="pdfPreviewFrame" style="display:none;flex:1;min-height:0;overflow:auto;background:#202634;text-align:center">
+    <div style="position:sticky;top:0;display:flex;justify-content:center;align-items:center;gap:12px;background:var(--bg-panel);padding:6px">
+      <button id="sheetPrev" style="width:auto">Previous</button><span id="sheetPage" aria-live="polite"></span><button id="sheetNext" style="width:auto">Next</button><button type="button" id="sheetZoom">Zoom</button>
     </div>
-    <button onclick="pdfPreviewOpenNewTab()" style="min-height:44px;padding:10px 20px;
-      font-size:0.82em;font-weight:bold;background:var(--bg-card);color:var(--text-main);
-      border:1px solid var(--border-light);border-radius:8px;cursor:pointer;">
-      ↗ Open in New Tab
-    </button>
-    <button onclick="pdfPreviewDownload()" style="min-height:44px;padding:10px 20px;
-      font-size:0.82em;font-weight:bold;background:var(--primary);color:#fff;
-      border:none;border-radius:8px;cursor:pointer;">
-      ⬇ Save PDF
-    </button>
+    <div id="sheetCanvas"></div>
   </div>
+  <div id="pdfPreviewFallback" style="display:none;padding:20px">Preview unavailable. Open the PDF in a new tab or save it above.</div>
 
 </div>
 
@@ -30405,11 +30368,7 @@ body.bp2-play-mode #bp2ControlCenter { box-shadow:0 0 22px var(--primary-glow); 
         });
         if (typeof updateLayoutDesc === 'function') updateLayoutDesc(layout);
     };
-    window.confirmExport = function() {
-        closeExportModal();
-        if(_exportLayout === 'quickref') exportQuickReferencePDF();
-        else exportCharacterPDF(_exportLayout);
-    };
+
 
     window.exportQuickReferencePDF = async function(options={}) {
         try {
@@ -30419,7 +30378,7 @@ body.bp2-play-mode #bp2ControlCenter { box-shadow:0 0 22px var(--primary-glow); 
             const W=612, H=792, PAD=28, GAP=8;
             const T=bpProofPalette(options.proof||window.bpClassicPick,pdfThemes[currentTheme]||pdfThemes.shield);
             const PDF_FONT_SCALE = (typeof getPdfFontScale === 'function') ? getPdfFontScale() : 1;
-            const hero = collectHero();
+            const hero = options.hero||collectHero();
             const rank = parseInt(hero.rank || 1);
             const stats = hero.stats || {};
             const powers = arr(hero.powers);
@@ -30621,10 +30580,7 @@ body.bp2-play-mode #bp2ControlCenter { box-shadow:0 0 22px var(--primary-glow); 
                 }
             }
 
-            const name = (hero.heroName||hero.realName||'character').replace(/\s+/g,'_').replace(/[^a-zA-Z0-9_]/g,'') + '_quick_ref.pdf';
-            if(options.proof)return doc;
-            doc.save(name);
-            if(typeof showNotice === 'function') showNotice('✅ Quick Reference PDF exported: ' + name);
+            return doc;
         } catch(err) {
             console.error(err);
             if(typeof showAlert === 'function') showAlert('Quick Reference PDF export failed:\n' + err.message, 'Export Error', '❌');
@@ -31667,7 +31623,7 @@ body.bp2-play-mode #bp2ControlCenter { box-shadow:0 0 22px var(--primary-glow); 
                 <button onclick="openPartyOverview()" style="width:auto;padding:6px 10px;font-size:0.72em;background:#3a1a5a;border:1px solid #7744bb;color:#ddaaff;border-radius:5px;cursor:pointer;" title="HP, Focus, Karma and Rank for a folder or the whole Vault at a glance">📋 Party Overview</button>
                 <button onclick="exportVaultBulk('all')" style="width:auto;padding:6px 10px;font-size:0.72em;background:#1a4a1a;border:1px solid #2d7a2d;color:#aaffaa;border-radius:5px;cursor:pointer;" title="Export every saved character as one JSON file">📤 Export All</button>
                 <button onclick="exportVaultBulk(document.getElementById('teamFolderFilter').value)" style="width:auto;padding:6px 10px;font-size:0.72em;background:#003a66;border:1px solid #2277aa;color:#99ddff;border-radius:5px;cursor:pointer;" title="Export only the characters in the folder currently selected above">📤 Export Selected Folder</button>
-                <button onclick="exportFolderBatchPDF(document.getElementById('teamFolderFilter').value)" style="width:auto;padding:6px 10px;font-size:0.72em;background:#5a3a1a;border:1px solid #bb7744;color:#ffcc99;border-radius:5px;cursor:pointer;" title="One combined PDF, one page per character">📄 Export Folder PDF</button>
+                <button onclick="bpFolderToPackPDF(document.getElementById('teamFolderFilter').value)" style="width:auto;padding:6px 10px">Export PDF</button>
                 <label style="width:auto;padding:6px 10px;font-size:0.72em;background:var(--primary);color:var(--text-main);border-radius:5px;cursor:pointer;font-weight:bold;" title="Import a bulk export — adds to your existing Vault, nothing gets overwritten">
                     📥 Import Characters
                     <input type="file" accept=".json" style="display:none;" onchange="importVaultBulkFile(event)">
@@ -35342,7 +35298,7 @@ if(document.readyState === 'loading') {
   window.deleteSessionLogEntry=function(id){charSessionLog=charSessionLog.filter(e=>e.id!==id);renderSessionLog();};
   (function(){const oldC=window.collectHero;if(typeof oldC==='function'&&!oldC._slW){const w=function(){const n=(document.getElementById('heroName')||{}).value||'';if(_sessionLogOwnerName!==null&&n!==_sessionLogOwnerName&&charSessionLog.length){charSessionLog=[];try{renderSessionLog();}catch(e){}}_sessionLogOwnerName=n;const h=oldC.apply(this,arguments);h.sessionLog=JSON.parse(JSON.stringify(charSessionLog||[]));return h;};w._slW=true;window.collectHero=w;}const oldA=window.applyHero;if(typeof oldA==='function'&&!oldA._slW){const w=function(hero){const r=oldA.apply(this,arguments);charSessionLog=(hero&&Array.isArray(hero.sessionLog))?JSON.parse(JSON.stringify(hero.sessionLog)):[];_sessionLogOwnerName=(document.getElementById('heroName')||{}).value||'';try{renderSessionLog();}catch(e){}return r;};w._slW=true;window.applyHero=w;}})();
 
-  window.exportFolderBatchPDF=async function(folderId){const heroes=typeof getVault==='function'?getVault():[];const state=typeof getTeamState==='function'?getTeamState():{folders:[]};const fid=folderId||(document.getElementById('teamFolderFilter')||{}).value||'all';let list=heroes,label='Vault';if(fid==='unassigned'){list=heroes.filter(h=>typeof matchingFolderIdForHero==='function'?!matchingFolderIdForHero(h,state):true);label='Unassigned';}else if(fid&&fid!=='all'){list=heroes.filter(h=>typeof matchingFolderIdForHero==='function'&&matchingFolderIdForHero(h,state)===fid);const f=(state.folders||[]).find(x=>x.id===fid);label=f?f.name:'Folder';}if(!list.length){if(typeof showAlert==='function')showAlert('No characters to export.','Nothing to Export','📤');return;}try{const JsPDF=await loadJsPDF();const doc=_pdfMakeSafe(new JsPDF({orientation:'portrait',unit:'pt',format:'letter'}));const pageWidth=doc.internal.pageSize.getWidth();const marginBottom=doc.internal.pageSize.getHeight()-40;list.forEach((raw,idx)=>{if(idx>0)doc.addPage();const h=typeof normalizeHeroSave==='function'?normalizeHeroSave(raw):raw;const stats=h.stats||{},rank=(typeof bsEffectiveRankFor==='function'?bsEffectiveRankFor(h):h.rank);const res=stats.resilience||0,vig=stats.vigilance||0;const hp=typeof getSheetHealthValue==='function'?getSheetHealthValue(res,rank):String(Math.max(10,(parseInt(res)||0)*((typeof getBattleMultiplier==='function')?getBattleMultiplier():30)));const _brB=([...(h.traits||[]),...(h.traitBonus||[])].includes('Battle Ready'))?1:0;const fp=typeof getSheetFocusValue==='function'?getSheetFocusValue(vig,_brB,rank):String(Math.max(10,((parseInt(vig)||0)+_brB)*((typeof getBattleMultiplier==='function')?getBattleMultiplier():30)));const karma=parseInt(rank)||1;let y=50;const hasPortrait=!!h.portrait;const portW=48,portH=56,portX=pageWidth-40-portW,portY=36;if(hasPortrait){doc.setFillColor(230,230,230);doc.roundedRect(portX,portY,portW,portH,2,2,'F');try{doc.addImage(h.portrait,(typeof _pdfImageFormat==='function'?_pdfImageFormat(h.portrait):'JPEG'),portX,portY,portW,portH,'','FAST');}catch(e){}doc.setDrawColor(187,119,68);doc.setLineWidth(1);doc.roundedRect(portX,portY,portW,portH,2,2);}const heroLabel=h.heroName||h.name||'Unnamed';const nameMaxW=pageWidth-80-(hasPortrait?portW+12:0);let nameSize=20;doc.setFont('helvetica','bold');doc.setFontSize(nameSize);while(doc.getTextWidth(heroLabel)>nameMaxW&&nameSize>10){nameSize-=1;doc.setFontSize(nameSize);}doc.setTextColor(20,20,20);doc.text(heroLabel,40,y);y+=20;doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(90,90,90);doc.text('Rank '+rank,40,y);y+=22;doc.setDrawColor(180,180,180);doc.line(40,y,pageWidth-40,y);y+=18;const statRow=[['MEL',stats.melee],['AGI',stats.agility],['RES',stats.resilience],['VIG',stats.vigilance],['EGO',stats.ego],['LOG',stats.logic]];const statW=(pageWidth-80)/6;statRow.forEach((s,i)=>{const x=40+i*statW+statW/2;doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(120,90,20);doc.text(s[0],x,y,{align:'center'});doc.setFont('helvetica','normal');doc.setFontSize(14);doc.setTextColor(20,20,20);doc.text(String(s[1]!=null?s[1]:'—'),x,y+16,{align:'center'});});y+=40;doc.setFont('helvetica','normal');doc.setFontSize(11);doc.setTextColor(30,30,30);doc.text('Health '+hp+'  Focus '+fp+'  Karma '+karma,40,y);y+=26;doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('POWERS',40,y);y+=14;doc.setFont('helvetica','normal');doc.setFontSize(10);const powers=(h.powers||[]).filter(Boolean);if(!powers.length)doc.text('None selected.',40,y);else doc.text(doc.splitTextToSize(powers.join('  •  '),pageWidth-80),40,y);doc.setFontSize(8);doc.setTextColor(150,150,150);doc.text('The Bullpen 3.1.0 — '+label+' — '+(idx+1)+'/'+list.length,pageWidth/2,marginBottom+30,{align:'center'});});doc.save('bullpen_'+label.replace(/\s+/g,'_')+'_roster.pdf');if(typeof showNotice==='function')showNotice('Exported '+list.length+'-page PDF for '+label+'.');}catch(err){if(typeof showAlert==='function')showAlert(String(err&&err.message||err),'Export Failed','⛔');}};
+
 
   window._refreshEdgeReminder=function(){const el=document.getElementById('edgeTroubleReminder');const sel=document.getElementById('rollEdgeSelect');if(!el||!sel)return;const v=parseInt(sel.value)||0;let msg='<strong style="color:var(--accent-gold);">Edge / Trouble:</strong> ';if(v===0)msg+='Normal roll. Edges and Troubles cancel 1-for-1 before you roll.';else if(v===1)msg+='⚡ Edge — reroll the lowest die.';else if(v===2)msg+='⚡⚡ Double Edge — stronger favorable reroll.';else if(v===-1)msg+='⚠ Trouble — reroll the highest die.';else if(v===-2)msg+='⚠⚠ Double Trouble — stronger unfavorable reroll.';el.innerHTML=msg;};
 
@@ -35390,7 +35346,19 @@ if(document.readyState === 'loading') {
     var _previewLayout  = 'standard';
 
     // ── Open preview ─────────────────────────────────────────────────────────
+    let renderId=0,previewTask;
     window.openPdfPreview = async function(layout) {
+        const pack=pdfPack;
+        const adjust=document.getElementById('liveFrame');
+        adjust.disabled=true;
+        document.getElementById('liveSettings').hidden=!!pack;
+        document.getElementById('sheetProgress').textContent='Building PDF preview…';
+        const id=++renderId;
+        previewTask?.destroy().catch(()=>{});previewTask=null;
+        window.bpRefreshPreviewOptions();
+        document.getElementById('sheetCanvas').replaceChildren();
+        const download=document.getElementById('pdfPreviewDownloadBtn');
+        download.disabled=true;
         window.bpFX?.play('page');
         _previewLayout = layout || _exportLayout || 'standard';
 
@@ -35410,74 +35378,72 @@ if(document.readyState === 'loading') {
         loading.style.display  = 'flex';
         frame.style.display    = 'none';
         fallback.style.display = 'none';
-        frame.src              = '';
         modal.style.display    = 'flex';
         if (openTabBtn) openTabBtn.style.display = 'none';
 
         // Update label
-        const heroName = (document.getElementById('heroName') || {}).value || 'Hero';
+        const subject=pdfSubject(),heroName=subject.heroName||subject.realName||'Hero';
         const layoutLabels = {modern:'Bullpen Standard',feature:'Bullpen Showcase',profile:'Bullpen Dossier',trading:'Trading Card',standard:'Classic Standard',showcase:'Classic Showcase',dossier:'Classic Dossier',quickref:'Quick reference'};
         if (label) label.textContent = heroName + ' — ' + (layoutLabels[_previewLayout] || _previewLayout) + ' layout';
 
-        // Filename for Save PDF, captured NOW while the previewed hero is the
-        // loaded one (a vault preview temp-loads its hero and restores the
-        // user's own hero as soon as this function returns).
-        const _safeName = String(heroName).replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_]/g, '');
-        _previewFilename = (_safeName || 'character') + (_previewLayout === 'dossier' ? '_dossier.pdf' : '_sheet.pdf');
-
+        _previewFilename=sheetFilename(subject,_previewLayout);
         // Build the PDF
         try {
-            const JsPDF = await loadJsPDF();
+            const pdfBlob=pack?await packDocument(pack,_previewLayout,()=>id===renderId):(await buildSheet(_previewLayout,true))?.output('blob');
+            if(id!==renderId)return;
+            if(!pdfBlob)throw Error('Could not create sheet');
+            if(pack)_previewFilename=pack.title.replace(/[^a-z0-9 _-]/gi,'_')+'.pdf';
 
-            // We need exportCharacterPDF to return the doc instead of saving it.
-            // Use a thin wrapper: temporarily override doc.save to capture output.
-            const doc = await buildPdfDoc(_previewLayout, JsPDF);
-            if (!doc) throw new Error('PDF generation returned nothing.');
-
-            // Get as blob — kept for Save PDF / Open Tab so both always serve
-            // the exact PDF that was previewed, even after a temp-loaded
-            // vault hero has been restored.
-            const pdfBlob = doc.output('blob');
             _previewBlob = pdfBlob;
             _previewBlobUrl = URL.createObjectURL(pdfBlob);
             if (openTabBtn) openTabBtn.style.display = 'inline-block';
 
-            // Android Chrome/WebViews cannot render blob PDFs inside an
-            // iframe — they show a stub page (PDF icon, blob id, Open
-            // button) instead of the pages. Skip the iframe there and go
-            // straight to the fallback panel, whose buttons use the blob.
-            if (/Android/i.test(navigator.userAgent || '')) {
-                showPdfPreviewFallback();
-                return;
+            download.disabled=false;
+            const data=new Uint8Array(await pdfBlob.arrayBuffer());
+            if(id!==renderId)return;
+            previewTask=pdfjsLib.getDocument({data,isEvalSupported:false,useSystemFonts:true});
+            const pdf=await previewTask.promise;
+            if(id!==renderId)return;
+            const prev=document.getElementById('sheetPrev'),next=document.getElementById('sheetNext');
+            const zoom=document.getElementById('sheetZoom'),stage=document.getElementById('sheetCanvas');
+            function setZoom(level){
+              stage.style.width=level+'%';
+              zoom.textContent=level===100?'Zoom':level===200?'3×':'Fit';
+              zoom.setAttribute('aria-label',level===300?'Fit page width':'Zoom to '+(level+100)+'%');
+              frame.scrollLeft=0;
+              zoom.onclick=()=>setZoom(level===300?100:level+100)
             }
-
-            // Try iframe first
-            loading.style.display = 'none';
-            frame.src = _previewBlobUrl;
-            frame.style.display = 'block';
-
-            // Detect if iframe actually loaded (some WebViews silently fail)
-            var frameTimer = setTimeout(function() {
-                // If frame body is empty or errored, show fallback
-                try {
-                    var fi = frame.contentDocument || frame.contentWindow && frame.contentWindow.document;
-                    if (!fi || !fi.body || fi.body.innerHTML.trim() === '') {
-                        showPdfPreviewFallback();
-                    }
-                } catch(e) {
-                    // Cross-origin or blocked — show fallback
-                    // (if it's actually working, this catch is harmless)
+            setZoom(100);
+            async function draw(n){
+              if(id!==renderId)return;
+              prev.disabled=next.disabled=true;
+              try{
+                const page=await pdf.getPage(n);
+                const vp=page.getViewport({scale:1.8}),canvas=document.createElement('canvas');
+                canvas.width=vp.width;canvas.height=vp.height;
+                canvas.style.cssText='width:100%;max-width:950px;height:auto';
+                await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
+                if(id!==renderId)return;
+                document.getElementById('sheetCanvas').replaceChildren(canvas);
+                if(pack){
+                 pack.index=pack.pages[n-1];
+                 const member=pack.members[pack.index];
+                 label.textContent=pack.title+' · '+(member.heroName||member.realName||'Character');
                 }
-            }, 1200);
-
-            frame.onload = function() { clearTimeout(frameTimer); };
-            frame.onerror = function() { clearTimeout(frameTimer); showPdfPreviewFallback(); };
-
+                const person=pack?pack.members[pack.index]:subject;
+                adjust.disabled=!person.portrait&&!person.actionPhoto;
+                adjust.title=adjust.disabled?'Add a photo in Biography first':'Adjust position and zoom';
+                document.getElementById('sheetPage').textContent='Page '+n+' of '+pdf.numPages;
+                prev.disabled=n===1;next.disabled=n===pdf.numPages;
+                prev.onclick=()=>draw(n-1);next.onclick=()=>draw(n+1);
+                loading.style.display='none';frame.style.display='block';frame.scrollTop=0;frame.scrollLeft=0;
+              }catch(e){if(id===renderId)showPdfPreviewFallback()}
+            }
+            await draw(pack?pack.pages.indexOf(pack.index)+1:1);
         } catch(err) {
-            loading.style.display = 'none';
-            showPdfPreviewFallback();
-            console.warn('[PDF Preview] Error:', err);
-            if (typeof showNotice === 'function') showNotice('⚠ Preview failed — use Save PDF instead.');
+            if(id!==renderId)return;
+            if(_previewBlob)showPdfPreviewFallback();
+            else {closePdfPreview(!pack);showNotice('Could not build the PDF. Check your sheet and try again.')}
         }
     };
 
@@ -35491,11 +35457,17 @@ if(document.readyState === 'loading') {
     }
 
     // ── Close preview ─────────────────────────────────────────────────────────
-    window.closePdfPreview = function() {
+    window.closePdfPreview = function(options=false) {
         var modal = document.getElementById('pdfPreviewModal');
         var frame = document.getElementById('pdfPreviewFrame');
         if (modal) modal.style.display = 'none';
-        if (frame) frame.src = '';
+        renderId++;
+        if(options===true)document.getElementById('exportModal').style.display='flex';
+        else closeExportModal();
+        previewTask?.destroy().catch(()=>{});previewTask=null;
+        document.getElementById('sheetCanvas').replaceChildren();
+        document.getElementById('sheetZoom').onclick=document.getElementById('sheetPrev').onclick=document.getElementById('sheetNext').onclick=null;
+        _previewBlob=null;
         if (_previewBlobUrl) {
             URL.revokeObjectURL(_previewBlobUrl);
             _previewBlobUrl = null;
@@ -35503,36 +35475,10 @@ if(document.readyState === 'loading') {
     };
 
     // ── Download from preview ─────────────────────────────────────────────────
-    // Downloads the PDF that was actually built for this preview. It must NOT
-    // rebuild via exportCharacterPDF: a vault preview temp-loads its hero and
-    // restores the user's own hero the moment the preview opens, so a rebuild
-    // would export the wrong character (this produced blank default sheets).
-    window.pdfPreviewDownload = async function() {
-        var blob = _previewBlob;
-        var fname = _previewFilename || 'character_sheet.pdf';
-        closePdfPreview();
-        if (blob) {
-            try {
-                var url = URL.createObjectURL(blob);
-                var a = document.createElement('a');
-                a.href = url;
-                a.download = fname;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                setTimeout(function() { URL.revokeObjectURL(url); }, 5000);
-                return;
-            } catch(e) {
-                if (typeof window._bullpenShareOrDownload === 'function') {
-                    window._bullpenShareOrDownload(fname, blob, 'application/pdf');
-                    return;
-                }
-            }
-        }
-        // No captured PDF (preview never built) — fall back to a fresh export.
-        if (typeof exportCharacterPDF === 'function') {
-            exportCharacterPDF(_previewLayout);
-        }
+    window.pdfPreviewDownload=function(){
+        if(!_previewBlob){showNotice('Wait for the preview or return to Export PDF.');return}
+        saveSheetBlob(_previewBlob,_previewFilename);
+        closePdfPreview();closeExportModal();
     };
 
     // ── Open the built PDF in a new browser tab ────────────────────────────────
@@ -35549,29 +35495,7 @@ if(document.readyState === 'loading') {
         }
     };
 
-    // ── buildPdfDoc: runs exportCharacterPDF but returns the jsPDF doc ────────
-    // NOTE: this used to monkey-patch JsPDF.prototype.save to intercept the
-    // output. That never actually worked — jsPDF's plugin architecture
-    // assigns .save (and all its other API methods) as an *own* property on
-    // each instance inside the constructor, which always shadows anything
-    // set on the shared prototype. So the patched prototype method was never
-    // called, capture always stayed null, and this silently ran out the
-    // clock on the 15s safety timeout every single time. exportCharacterPDF
-    // now sets window._pdfCaptureDoc directly when asked to, which sidesteps
-    // the prototype entirely.
-    async function buildPdfDoc(layout, JsPDF) {
-        window._pdfCaptureMode = true;
-        window._pdfCaptureDoc = null;
-        try {
-            await exportCharacterPDF(layout || 'standard');
-        } finally {
-            window._pdfCaptureMode = false;
-        }
-        var doc = window._pdfCaptureDoc;
-        window._pdfCaptureDoc = null;
-        if (!doc) throw new Error('PDF generation did not complete.');
-        return doc;
-    }
+
 
     // ── Hardware back button closes preview ───────────────────────────────────
     document.addEventListener('backbutton', function(e) {
@@ -36017,88 +35941,12 @@ if(document.readyState === 'loading') {
 (function(){
   window._pdfExportTheme = window._pdfExportTheme || null;
 
-  var PDF_STYLE_LIST = [
-    { id:'shield', label:'S.H.I.E.L.D. (Classic)', cls:'t-shield' },
-    { id:'stark', label:'Stark (Classic)', cls:'t-stark' },
-    { id:'sanctum', label:'Sanctum (Classic)', cls:'t-sanctum' },
-    { id:'asgard', label:'Asgard (Classic)', cls:'t-asgard' },
-    { id:'doom', label:'Doom (Classic)', cls:'t-doom' },
-    { id:'marvel', label:'Marvel (Classic)', cls:'t-marvel' },
-    { id:'bullpen', label:'Bullpen (Classic)', cls:'t-bullpen' },
-    { id:'wanted', label:"Deadlydeerman’s Wanted Posters 1.0", cls:'t-wanted' },
-    { id:'wanted2', label:"Deadlydeerman’s Wanted Posters 2.0", cls:'t-wanted' },
-    { id:'wakanda', label:'Wakanda (Classic)', cls:'t-wakanda' },
-    { id:'spiderverse', label:'Spider-Verse (Classic)', cls:'t-spiderverse' },
-    { id:'xmen', label:'X-Men (Classic)', cls:'t-xmen' },
-    { id:'ff4', label:'FF (Classic)', cls:'t-ff4' },
-    { id:'cap', label:'Cap (Classic)', cls:'t-cap' },
-    { id:'hulk', label:'Hulk (Classic)', cls:'t-hulk' },
-    { id:'dc', label:'DC (Classic)', cls:'t-dc' },
-    { id:'image', label:'Image (Classic)', cls:'t-image' }
-  ];
-
-  window.selectPdfExportTheme = function(id) {
-    window._pdfExportTheme = id;window.bpClassicPick=null;
-    var grid = document.getElementById('pdfThemeGrid');
-    if (!grid) return;
-    grid.querySelectorAll('[data-pdf-theme]').forEach(function(btn) {
-      var on = btn.getAttribute('data-pdf-theme') === id;
-      btn.style.borderColor = on ? 'var(--accent-gold)' : 'var(--border)';
-      btn.style.boxShadow = on ? '0 0 0 1px var(--accent-gold)' : 'none';
-      btn.style.opacity = on ? '1' : '0.85';
-    });
-    var lbl = document.getElementById('pdfThemeCurrentLabel');
-    if (lbl) {
-      var match = PDF_STYLE_LIST.find(function(t){ return t.id === id; });
-      lbl.textContent = (match ? match.label : (id === 'custom' ? 'Custom' : id));
-    }
-    // A tap is a complete choice — close the popup right away.
-    window.closePdfThemeModal();
+  window.selectPdfExportTheme=function(id){
+    const poster=['wanted','wanted2'].includes(id)?id:'';
+    document.getElementById('posterChoice').value=poster;
+    window._pdfExportTheme=poster||currentTheme||'shield';
+    window.bpClassicPick=null;
   };
-
-  window.openPdfThemeModal = function() {
-    try { window.renderPdfThemePicker(); } catch(e) {}
-    var m = document.getElementById('pdfThemeModal');
-    if (m) m.style.display = 'flex';
-  };
-
-  window.closePdfThemeModal = function() {
-    var m = document.getElementById('pdfThemeModal');
-    if (m) m.style.display = 'none';
-  };
-
-  window.renderPdfThemePicker = function() {
-    var grid = document.getElementById('pdfThemeGrid');
-    if (!grid) return;
-    var cur = window._pdfExportTheme || (typeof currentTheme !== 'undefined' ? currentTheme : 'shield');
-    if (cur === 'custom'||bpPalettes[cur]) cur = 'shield';
-    window._pdfExportTheme = cur;
-    var lblInit = document.getElementById('pdfThemeCurrentLabel');
-    if (lblInit) {
-      var matchInit = PDF_STYLE_LIST.find(function(t){ return t.id === cur; });
-      lblInit.textContent = (matchInit ? matchInit.label : (cur === 'custom' ? 'Custom' : cur));
-    }
-    var html = '';
-    PDF_STYLE_LIST.forEach(function(t) {
-      var on = t.id === cur;
-      html += '<button type="button" data-pdf-theme="'+t.id+'" class="theme-btn '+t.cls+'" '
-        + 'onclick="selectPdfExportTheme(\''+t.id+'\')" '
-        + 'style="white-space:normal;min-width:0;width:100%;padding:8px 4px;font-size:0.62em;border-width:2px;'
-        + 'border-color:'+(on?'var(--accent-gold)':'var(--border)')+';'
-        + 'box-shadow:'+(on?'0 0 0 1px var(--accent-gold)':'none')+';">'
-        + t.label + '</button>';
-    });
-    // Custom only if available in pdfThemes
-    if (typeof pdfThemes !== 'undefined' && pdfThemes.custom) {
-      var onC = cur === 'custom';
-      html += '<button type="button" data-pdf-theme="custom" class="theme-btn t-custom" '
-        + 'onclick="selectPdfExportTheme(\'custom\')" '
-        + 'style="white-space:normal;min-width:0;width:100%;padding:8px 4px;font-size:0.62em;border-width:2px;'
-        + 'border-color:'+(onC?'var(--accent-gold)':'var(--border)')+';">Custom</button>';
-    }
-    grid.innerHTML = html;
-  };
-
   // Hook openExportModal
   var _origOpen = window.openExportModal;
   window.openExportModal = function() {
@@ -36109,7 +35957,7 @@ if(document.readyState === 'loading') {
     }
     // default to current app theme each time modal opens
     window._pdfExportTheme = (typeof currentTheme !== 'undefined' && currentTheme) ? currentTheme : 'shield';
-    try { window.renderPdfThemePicker(); } catch(e) {}
+    document.getElementById('posterChoice').value='';
   };
 
   // Patch exportCharacterPDF to honor selected style
@@ -36164,7 +36012,7 @@ if(document.readyState === 'loading') {
   }
 
   function modalOpen() {
-    var ids = ['pdfThemeModal','exportModal','pdfPreviewModal','appModal','welcomeModal','customThemeBuilderModal','narratorModal','partyOverviewModal','originBrowserModal','combatInputModal','bpNamePromptModal','bpShortcutsHelp'];
+    var ids = ['pdfPreviewModal','exportModal','appModal','welcomeModal','customThemeBuilderModal','narratorModal','partyOverviewModal','originBrowserModal','combatInputModal','bpNamePromptModal','bpShortcutsHelp'];
     for (var i = 0; i < ids.length; i++) {
       var el = document.getElementById(ids[i]);
       if (!el) continue;
@@ -36179,8 +36027,8 @@ if(document.readyState === 'loading') {
   function closeTopUi() {
     var m = modalOpen();
     if (m) {
-      if (m.id === 'pdfThemeModal' && typeof closePdfThemeModal === 'function') closePdfThemeModal();
-      else if (m.id === 'exportModal' && typeof closeExportModal === 'function') closeExportModal();
+
+      if (m.id === 'exportModal' && typeof closeExportModal === 'function') closeExportModal();
       else if (m.id === 'pdfPreviewModal' && typeof closePdfPreview === 'function') closePdfPreview();
       else if (m.id === 'combatInputModal' && typeof closeCombatInputModal === 'function') closeCombatInputModal();
       else if (m.id === 'originBrowserModal' && typeof closeOriginBrowser === 'function') closeOriginBrowser();
@@ -36218,7 +36066,7 @@ if(document.readyState === 'loading') {
       + '<div><kbd style="background:#222;padding:2px 6px;border-radius:4px;border:1px solid #444;">D</kbd> Play · <kbd style="background:#222;padding:2px 6px;border-radius:4px;border:1px solid #444;">V</kbd> Vault</div>'
       + '<div style="margin-top:8px;"><kbd style="background:#222;padding:2px 6px;border-radius:4px;border:1px solid #444;">Ctrl/⌘ S</kbd> Save to Vault</div>'
       + '<div><kbd style="background:#222;padding:2px 6px;border-radius:4px;border:1px solid #444;">Ctrl/⌘ E</kbd> Export PDF</div>'
-      + '<div><kbd style="background:#222;padding:2px 6px;border-radius:4px;border:1px solid #444;">Ctrl/⌘ P</kbd> Preview PDF</div>'
+      + '<div><kbd style="background:#222;padding:2px 6px;border-radius:4px;border:1px solid #444;">Ctrl/⌘ P</kbd> Export PDF</div>'
       + '<div><kbd style="background:#222;padding:2px 6px;border-radius:4px;border:1px solid #444;">R</kbd> Roll check (Play Tools)</div>'
       + '<div><kbd style="background:#222;padding:2px 6px;border-radius:4px;border:1px solid #444;">Esc</kbd> Close modal / Back</div>'
       + '<div><kbd style="background:#222;padding:2px 6px;border-radius:4px;border:1px solid #444;">?</kbd> or <kbd style="background:#222;padding:2px 6px;border-radius:4px;border:1px solid #444;">Ctrl/</kbd> This help</div>'
@@ -36268,8 +36116,7 @@ if(document.readyState === 'loading') {
     // Preview PDF
     if (mod && lower === 'p') {
       e.preventDefault();
-      if (typeof openPdfPreview === 'function') openPdfPreview(typeof _exportLayout !== 'undefined' ? _exportLayout : 'standard');
-      else if (typeof openExportModal === 'function') openExportModal();
+      window.openExportModal();
       return;
     }
 
@@ -42636,7 +42483,7 @@ function getReview(){
  return {hero,audit,issues,warns,approvals};
 }
 function grantedTraits(hero){return [...new Set([...(hero.traitBonus||[]),...(hero.tagBonus||[])])];}
-async function saveReviewed(draftOnly,r){
+async function saveReviewed(draftOnly,r,exportPdf){
  const h=window.collectHero(), label=normal(h.heroName||h.realName);
  if(!label)throw Error('Give this hero a name before saving to the Vault.');
  if(!draftOnly&&getReview().issues.length)throw Error('Resolve blocking build issues or save as a draft.');
@@ -42670,7 +42517,8 @@ async function saveReviewed(draftOnly,r){
  if(draftOnly){status(r,'Saved as a draft in your Vault. You can finish it later.');return;}
  closeDialog();if(typeof bpSetGuidedMode==='function')bpSetGuidedMode(false);
  try{showNotice('Saved '+label+' to your Vault.');}catch(e){}
- window.appNavTo('home');window.hqEdition?.reveal(h);
+ window.appNavTo('home');window.hqEdition?.reveal(h,exportPdf);
+ if(exportPdf)window.openExportModal();
 }
 function openReview(){
  const {body,footer}=modal('Review Hero');
@@ -42699,16 +42547,17 @@ function openReview(){
   body.append(d);
  }
  const msg=element('p');msg.className='bp30-msg';msg.setAttribute('role','status');msg.hidden=true;body.append(msg);
- const saver=(draftOnly)=>async()=>{
-  draft.disabled=true;finish.disabled=true;cancel.disabled=true;const dialog=$('bp30QuickDialog'),close=dialog?.querySelector('header button');if(close)close.disabled=true;if(dialog)dialog.dataset.saving='1';
+ const saver=(draftOnly,exportPdf=false)=>async()=>{
+  draft.disabled=true;exportBtn.disabled=finish.disabled=true;cancel.disabled=true;const dialog=$('bp30QuickDialog'),close=dialog?.querySelector('header button');if(close)close.disabled=true;if(dialog)dialog.dataset.saving='1';
   status(msg,'Saving…');
-  try{await saveReviewed(draftOnly,msg);}catch(e){status(msg,e.message);}finally{
-   draft.disabled=!normal(hero.heroName||hero.realName);finish.disabled=issues.length>0;cancel.disabled=false;if(close)close.disabled=false;if(dialog)delete dialog.dataset.saving;
+  try{await saveReviewed(draftOnly,msg,exportPdf);}catch(e){status(msg,e.message);}finally{
+   draft.disabled=!normal(hero.heroName||hero.realName);exportBtn.disabled=finish.disabled=issues.length>0;cancel.disabled=false;if(close)close.disabled=false;if(dialog)delete dialog.dataset.saving;
   }
  };
- const draft=btn('Save as Draft',saver(true)), finish=btn('Finish & Save Hero',saver(false),true),cancel=btn('Keep Editing',closeDialog);
- draft.disabled=!normal(hero.heroName||hero.realName);finish.disabled=issues.length>0;
- footer.append(cancel,draft,finish);
+ const draft=btn('Save as Draft',saver(true)), finish=btn('Finish & Save Hero',saver(false)), exportBtn=btn('Save and export Character',saver(false,true),true),cancel=btn('Keep Editing',closeDialog);
+ draft.disabled=!normal(hero.heroName||hero.realName);exportBtn.disabled=finish.disabled=issues.length>0;
+ exportBtn.style.flex='1 0 100%';
+ footer.append(cancel,draft,finish,exportBtn);
 }
 window.bp30QuickBuild=openQuick;
 window.bp30ReviewHero=openReview;
@@ -43489,7 +43338,7 @@ file.onchange=async()=>{
    if(!editable.length)throw Error('No editable text fields found. Choose a fillable PDF instead of a scan or printed copy.');
    const m616=['Name1','Text1','Text56','Text113','Image1'].every(k=>keys.has(k))&&Math.abs(pdf.getPage(0).getWidth()-954.75)<1;
    const alt=m616&&keys.has('ArtAuthor');
-   const data=await exportCharacterPDF('official');
+   const data=await exportCharacterPDF('official',{hero:pdfSubject()});
    if(version!==token)return;
    if(!data)throw Error('Could not read the current character.');
    const v=valuesFor(data),match=mappings(v,m616);
@@ -44575,10 +44424,10 @@ const art=(src,cl='art')=>photo(src)?'<img alt="" loading="lazy" class="'+cl+'" 
 const heroName=h=>h.heroName||h.realName||'Unnamed hero',fav='bullpen_favorites_v1',rec='bullpen_recent_ids_v1',pfav='hqPowerFavourites',fields=['melee','agility','resilience','vigilance','ego','logic'];
 const menuPaths=['M12 3v18M3 12h18','M4 5h16v15H4zM8 5V3h8v2M4 10h16M12 10v4','M13 2L4 14h7l-1 8 10-13h-8z','M3 3h18v18H3zM8 8h.1M16 16h.1M12 12h.1M8 16h.1M16 8h.1','M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1zM12 6v14','M6 4h12v5a6 6 0 01-12 0zM12 15v5M7 21h10M6 6H2q0 6 5 6M18 6h4q0 6-5 6','M4 20V4h16v16zM8 8h8M8 12h8M8 16h4','M3 9v6h4l7 5V4L7 9zM18 8q5 4 0 8'];
 const tools={
- create:['Create hero','Guided or advanced',0],vault:['Character Vault','Open a saved sheet',1],powers:['Power cards','Explore and compare',2], 'play:dice':['Dice roller','Roll a d616 check',3],glossary:['Glossary','Powers, traits and tags',4],'play:team':['Teams','Party and advancement',5],export:['Character sheets','Print or Showcase',6],quick:['Quick Build','Start with a template',2],
+ create:['Create hero','Guided or advanced',0],vault:['Character Vault','Open a saved sheet',1],powers:['Power cards','Explore and compare',2], 'play:dice':['Dice roller','Roll a d616 check',3],glossary:['Glossary','Powers, traits and tags',4],'play:team':['Teams','Party and advancement',5],export:['Export PDF','Preview or save your sheet',6],quick:['Quick Build','Start with a template',2],
  campaign:['Campaigns','Party and encounters',4],adventure:['Adventure builder','Scenes and branches',6],combat:['Combat tracker','Set up or resume',2],henchman:['NPC builder','Build a henchman',0],objectives:['Objectives','Events and clocks',5],'play:music':['Music','Session soundtrack',7],sound:['Soundboard','Narrator cues',7],studio:['Tabletop Studio','All ten tools',3],hq:['HQ & vehicles','Bases and fleets',1],'play:journal':['Journal','Session notes',6],settings:['Settings','Preferences',6], 'play:reference':['Rules reference','Table aids',4],bio:['Biography','Identity and art',6],equipment:['Equipment','Gear and items',1]};
-const defaults={player:Object.keys(tools).slice(0,8),narrator:Object.keys(tools).slice(8,16)};
-const role=()=>q('#ccDashboard .cc-segment [aria-pressed=true]')?.dataset.ccRole||'player',shortcuts=()=>read('hqLinks'+role(),defaults[role()]).filter(k=>Object.hasOwn(tools,k));
+const defaults={player:Object.keys(tools).slice(0,8).map(k=>k==='export'?'combat':k),narrator:Object.keys(tools).slice(8,16)};
+const role=()=>q('#ccDashboard .cc-segment [aria-pressed=true]')?.dataset.ccRole||'player',shortcuts=()=>read('hqLinks'+role(),defaults[role()]).filter(k=>Object.hasOwn(tools,k)&&k!=='export');
 let step=-1,skipNav=false,screenAt='',picked=[],names=[],page=0,debounce=0,renderTimer=0;
 function modal(title,html){D.innerHTML='<header class="flex space"><strong>'+esc(title)+'</strong>'+btn('Close','close')+'</header>'+html;if(!D.open)D.showModal();D.scrollTop=0}
 function bannerArt(h){
@@ -44611,7 +44460,7 @@ function homePage(){
  '<div class="hero">'+bannerArt(h)+ey(n?'Narrator desk · '+camps.length+' campaigns':has?'Current character · Rank '+esc(h.rank):'Issue 01  /  Your first character')+
  '<div class="headline">'+(n?playing?'Fight in progress':esc(camp?.name||'Set the scene'):has?esc(heroName(h)):'Make a hero')+'</div>'+
  (n||!has?'':meters())+row(btn(n?playing?'Resume fight →':camp?'Resume campaign →':'Start a campaign →':has?'Continue character →':'Create hero →',n?playing?'combat':'campaign':has?'bio':'create','gold')+btn(n?'Studio':'Quick Build',n?'studio':'quick'))+'</div>'+
- btn('Theme Studio','themes','studioHome')+row('<strong>'+(n?'Narrator tools':'Player tools')+'</strong>'+btn('Customize','customize')+btn('All tools','all'),'space hqToolHead')+
+ btn('Export PDF','export','directPdf')+btn('Theme Studio','themes','studioHome')+row('<strong>'+(n?'Narrator tools':'Player tools')+'</strong>'+btn('Customize','customize')+btn('All tools','all'),'space hqToolHead')+
  '<div class="tiles">'+list.map(k=>{const [title,sub,i]=tools[k];return btn(icon(i)+'<span>'+title+'<small>'+sub+'</small></span>',k,'tile','style="--t:'+['#ffcf44','#84dbff','#ff8391','#93f5c5'][i%4]+'"')}).join('')+'</div>'+
  row('<strong>Pinned &amp; recent</strong>'+btn('Open Vault →','vault'),'space')+
  (cards.length?'<div class="cards">'+cards.map(x=>btn((art(x.portrait||x.actionPhoto)||'<span class="art">'+esc(heroName(x)[0])+'</span>')+'<strong>'+esc(heroName(x))+'</strong><small>'+(pins.includes(x.vaultId)?'★ ':'')+'Rank '+esc(x.rank)+'</small>','load|'+x.vaultId,'card')).join('')+'</div>':'<p>Open a saved character or tap ☆ Favorite in the Vault to pin one here.</p>')+
@@ -44680,11 +44529,11 @@ function navigation(){
 }
 function customize(){
  const list=shortcuts();
- modal('Customize '+role()+' tools','<p>Pick up to eight shortcuts. Your other tools stay under All tools.</p>'+Object.keys(tools).map(k=>'<label><input type="checkbox" value="'+k+'" class="linkPick" '+(list.includes(k)?'checked':'')+'>'+tools[k][0]+'</label>').join('')+
+ modal('Customize '+role()+' tools','<p>Pick up to eight shortcuts. Your other tools stay under All tools.</p>'+Object.keys(tools).filter(k=>k!=='export').map(k=>'<label><input type="checkbox" value="'+k+'" class="linkPick" '+(list.includes(k)?'checked':'')+'>'+tools[k][0]+'</label>').join('')+
  row(btn('Save shortcuts','links','gold')+btn('Restore defaults','defaults')))
 }
-function reveal(h){
- write(rec,[h.vaultId,...read(rec).filter(id=>id!==h.vaultId)].slice(0,8));homePage();const done=read('hqReveals');if(done.includes(h.vaultId)||!modern())return;
+function reveal(h,skipIntro=false){
+ write(rec,[h.vaultId,...read(rec).filter(id=>id!==h.vaultId)].slice(0,8));homePage();const done=read('hqReveals');if(skipIntro||done.includes(h.vaultId)||!modern())return;
  write('hqReveals',[h.vaultId,...done].slice(0,500));
  modal('Saved to the Vault','<div class="hero">'+bannerArt(h)+ey('Introducing · Rank '+esc(h.rank))+'<div class="headline">'+esc(heroName(h))+'</div>'+meters()+'</div>'+row(btn('Play character','play:dice','gold')+btn('Export','export')+btn('Share','share')+btn('Showcase','showcase')+btn('Add to team','team'))+preview());
  window.bpFX?.play('win')
@@ -44732,6 +44581,7 @@ async function action(code,b){
  switch(k){
  case 'close':return;
  case 'role':q('.cc-segment [data-cc-role="'+v+'"]').click();return homePage();
+ case 'export':return window.openExportModal();
  case 'themes':return bpOpenInk();
  case 'customize':return customize();
  case 'links':{const list=all('.linkPick:checked',D).map(x=>x.value);if(!list.length||list.length>8){alert('Choose one to eight shortcuts.');return}write('hqLinks'+role(),list);D.close();return homePage()}
@@ -44747,7 +44597,7 @@ async function action(code,b){
  case 'quick':return bp30QuickBuild();
  case 'share':return bpShareSheet(null);
  case 'team':return addCurrentHeroToTeam();
- case 'showcase':openExportModal();return selectLayout('showcase');
+ case 'showcase':return openExportModal({layout:'feature'});
  case 'campaign':{
  appNavTo('combat');if(['main','bonus','initiative'].includes(combatPhase))return showNotice('Your fight is still open. Finish it to return to campaigns.');
  bpBattle.full();bpSetFightPhase('entry');const camps=bpGetCampaigns(),c=camps.find(x=>x.id===(window._bpOpenCampaignId||read('hqLastCamp','')))||camps[0];
@@ -44763,7 +44613,7 @@ async function action(code,b){
  case 'next':return jump(step+1);
  case 'save':return saveProgressToVault();
  case 'review':return bp30ReviewHero();
- case 'preview':return modal('Character preview',preview()+row(btn('Review','review','gold')+btn('PDF preview','top|topBarPreviewBtn')));
+ case 'preview':return modal('Character preview',preview()+row(btn('Review','review','gold')+btn('Export PDF','export')));
  case 'tree':return q('#screen-powers>.studioLaunch').click();
  case 'pick':if(picked.includes(n))picked=picked.filter(x=>x!==n);else if(picked.length<2)picked.push(n);else return showNotice('Remove a comparison before adding another.');b.textContent=picked.includes(n)?'Remove comparison':'Compare';q('[data-do=compare]',deck).textContent='Compare ('+picked.length+'/2)';return;
  case 'compare':return modal('Compare powers',picked.length?'<div class="deck">'+picked.map(x=>card(x,getAllAvailablePowers(),true)).join('')+'</div>'+btn('Clear comparison','clearPick'):'Expand two cards and tap Compare on each.');
@@ -44773,7 +44623,7 @@ async function action(code,b){
  case 'prevPage':case 'nextPage':page+=k==='nextPage'?1:-1;results();return $('hqResults').scrollIntoView({block:'center'});
  case 'reset':initDeck();page=0;return results();
  case 'tutorials':return bpTutorials();
- case 'menu':return modal('Bullpen tools',row(btn('Themes','themes')+btn('Tutorials','tutorials')+btn('Combat','combat')+btn('Accessibility','top|bpA11yGearBtn')+btn('Vault','vault')+btn('Export PDF','export')+btn('PDF preview','top|topBarPreviewBtn')+btn('Settings','settings')+btn('Tabletop Studio','studio')+btn('Effects','top|inkLaunch')+btn('Sound','sound')));
+ case 'menu':return modal('Bullpen tools',row(btn('Themes','themes')+btn('Tutorials','tutorials')+btn('Combat','combat')+btn('Accessibility','top|bpA11yGearBtn')+btn('Vault','vault')+btn('Export PDF','export')+btn('Settings','settings')+btn('Tabletop Studio','studio')+btn('Effects','top|inkLaunch')+btn('Sound','sound')));
  case 'settings':return appNavTo('settings');
  }
  const t=q('#ccDashboard [data-cc-go="'+CSS.escape(k)+'"]');if(t)t.click()
@@ -44952,7 +44802,7 @@ files('Find alternate builds and campaign ranks','Vault → Variants or Campaign
 files('Save, load and favourite a character','Vault → Character list','vault','Use Save while editing. Open Vault and search by character name or folder.','Open a saved entry to load it. Choose Favorite to pin it. Save your current edits before switching.');
 files('Share or import a hero','Vault → Share','vault','Choose Share beside a saved hero to send a file or copy a character code.','Use the import or code controls to review a received hero. Private files may include notes and photos.');
 files('Browse or upload public characters','Vault → Community Vault','community','Choose Upload a hero and review the public submission. Remove private notes before sending it.');
-files('Print a sheet or Wanted poster','Tools → PDF export','export','Choose a layout such as Showcase, or select the Wanted Poster options.','For a fillable PDF, choose Import Official Sheet, select a blank form, check the field matches and download a copy.');
+files('Export a sheet or Wanted poster','Home → Export PDF','export','Choose a layout such as Showcase, or select the Wanted Poster options.','For a fillable PDF, choose Import Official Sheet, select a blank form, check the field matches and download a copy.');
 files('Create custom content','Vault → Custom builders','custom','Choose the type of homebrew you want to create. Save it before returning to the character editor.');
 files('Build an NPC','Vault → Build a henchman','henchman','Choose a rank and template, add a name and save. Search for the new character in Combat.');
 files('Find bases and vehicles','HQ & vehicles','hq','Use the editor to manage a base or vehicle. Tabletop Studio can attach a saved base to a campaign.');
@@ -45614,11 +45464,7 @@ bpLoadLook(bpPinned)
 :is(#bpVault31,#cvSection) .foil .plate small{font-size:12px}
 </style>
 
-<dialog class="bp31" id="packPDF" style="max-width:480px">
-<h2>Export pack</h2><strong id="pName"></strong>
-<label>Layout<select id="pLayout"><option value="trading">Trading Card</option><option value="modern">Standard</option><option value="feature">Showcase</option><option value="profile">Dossier</option></select></label>
-<label>Theme<select id="pTheme" style="min-width:0;flex:1"></select></label>
-<p id="pStatus" role="status"></p><div class="row31"><button id="pCancel">Close</button><button id="pRun" class="gold">Save combined PDF</button></div></dialog>
+
 <style>
 :is(#bpVault31,#cvSection) .front31[data-foil]::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at var(--fx,28%) var(--fy,20%),#fff9,transparent 39%),linear-gradient(117deg,transparent 20%,var(--foil),transparent 80%);background-size:100% 100%,220% 100%;background-position:center,var(--fx,28%) 50%;mix-blend-mode:screen;opacity:.64;mask-image:linear-gradient(#000 60%,transparent 90%)}
 :is(#bpVault31,#cvSection) .front31[aria-pressed=true]::after{display:none}
@@ -45912,7 +45758,7 @@ window.bpCommunityCards=(list,entries)=>{
  const row=el('div');row.className='communityButtons';
  const more=el('details'),summary=el('summary','PDF & more');more.append(summary);
  row.append(btn('Details',()=>cvViewDetail(i)),btn('Import',()=>cvImport(i)));
- more.append(btn('Preview PDF',()=>cvViewPDF(i)),btn('Download PDF',()=>cvDownloadPDF(i)));
+ more.append(btn('Export PDF',()=>cvExportSheet(i)));
  if(cvIsMySubmission(entry))more.append(btn('Delete',()=>cvDeleteEntry(i)));
  wrap.append(front,row,more);grid.append(wrap);
  async function load(){
@@ -46000,30 +45846,21 @@ function edit(p={}){
  };d.showModal()
 }
 by('vCreate').onclick=()=>edit();by('vBack').onclick=()=>go('Packs');by('vEdit').onclick=()=>edit(opened);
-by('vExport').onclick=()=>{
- const d=by('packPDF'),theme=by('pTheme'),layout=by('pLayout'),run=by('pRun'),status=by('pStatus'),cancel=by('pCancel');
- const members=sorted().filter(h=>opened.ids.includes(h.vaultId));
- theme.innerHTML=by('bpSheetAccent').innerHTML;theme.value=by('bpSheetAccent').value;
- by('pName').textContent=opened.title+' • '+members.length+' sheets';
- status.textContent=members.map(name).join(' · ');run.disabled=!members.length;
- cancel.onclick=()=>d.close();d.oncancel=e=>{if(working)e.preventDefault()};
- run.onclick=async()=>{
- working=true;run.disabled=cancel.disabled=layout.disabled=theme.disabled=true;
- try{
- const pdf=await PDFLib.PDFDocument.create();
- for(const [i,h] of members.entries()){
- status.textContent='Preparing '+(i+1)+' of '+members.length+' • '+name(h);
- await new Promise(r=>setTimeout(r,10));
- const doc=await exportCharacterPDF(layout.value,{preview:true,member:h,accent:theme.value});
- if(!doc)throw Error('Check the sheet for '+name(h));
- const src=await PDFLib.PDFDocument.load(doc.output('arraybuffer'));
- for(const pg of await pdf.copyPages(src,src.getPageIndices()))pdf.addPage(pg)
- }
- const a=el('a');a.download=opened.title.replace(/[^a-z0-9 _-]/gi,'_')+'.pdf';a.href=URL.createObjectURL(new Blob([await pdf.save()],{type:'application/pdf'}));document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
- status.textContent='PDF ready • '+pdf.getPageCount()+' pages'
- }catch(e){status.textContent='Pack export failed. '+e.message}finally{working=false;run.disabled=cancel.disabled=layout.disabled=theme.disabled=false}
- };d.showModal()
+window.bpFolderToPackPDF=function(id){
+ const teams=packs().filter(p=>p.team);
+ const group=teams.find(p=>p.team===id);
+ if(group)return packExport(group);
+ const loose=id==='unassigned';
+ if(id&&id!=='all'&&!loose)return showNotice('Select a folder or open a pack.');
+ const assigned=new Set(teams.flatMap(p=>p.ids));
+ packExport({title:loose?'Unassigned':'Vault',ids:sorted().map(h=>h.vaultId).filter(key=>!loose||!assigned.has(key))})
 };
+by('vExport').onclick=()=>packExport(opened);
+function packExport(group){
+ const members=sorted().filter(h=>group.ids.includes(h.vaultId)).map(h=>structuredClone(h));
+ if(!members.length)return showNotice('Add a character before exporting this pack.');
+ window.openExportModal({pack:{members,title:group.title,index:0},layout:'trading'})
+}
 
 function paint(){
  const root=$('Gallery'),f=favs();root.replaceChildren();
@@ -46082,7 +45919,7 @@ const frame=()=>({photoPosX:+$('X').value,photoPosY:+$('Y').value,photoZoom:+$('
 function sync(){controls.forEach(c=>c.nextElementSibling.textContent=c.value+'%')}
 function setValues(o){$('X').value=o.photoPosX??50;$('Y').value=o.photoPosY??50;$('Z').value=o.photoZoom??100;sync()}
 function change(){
- const h=collectHero(),l=layout.value;page=1;
+ const h=pdfSubject(),l=layout.value;page=1;
  hasImage=!!(h.portrait||(['feature','modern','trading','profile'].includes(l)&&h.actionPhoto));
  $('Adjust').hidden=!hasImage;
  setValues(draft[l]||h.pdfFrames?.[l]||h);queue()
@@ -46095,7 +45932,13 @@ controls.forEach(c=>c.oninput=update);
 layout.onchange=change;
 $('Reset').onclick=()=>{setValues({});update()};
 $('Cancel').onclick=()=>dlg.close();
-$('Keep').onclick=()=>{Object.assign(window.bpFrames31,draft);selectLayout(layout.value);dlg.close();showNotice('Framing applied. Save your character to keep it.')};
+$('Keep').onclick=()=>{
+ const member=pdfPack?.members[pdfPack.index]||communitySheet;
+ Object.assign(member?(member.pdfFrames??={}):window.bpFrames31,draft);
+ selectLayout(layout.value);dlg.close();
+ if(by('pdfPreviewModal').style.display==='flex')window.openPdfPreview(layout.value);
+ else showNotice('Framing applied.')
+};
 dlg.onclose=()=>{seq++;clearTimeout(timer);stage.replaceChildren();pending=false;drag=null};
 // Convert the page's visible point scale to the portrait's signed travel.
 stage.onpointerdown=e=>{
@@ -46128,7 +45971,7 @@ async function render(fmt){
  try{
  $('Png').disabled=$('Jpg').disabled=true;
  status.textContent=fmt?'Preparing high-resolution image…':'Updating preview…';
- const doc=await exportCharacterPDF(l,{preview:true,frame:draft[l]});
+ const doc=await exportCharacterPDF(l,{...(pdfPack?{member:pdfSubject(),accent:by('bpSheetAccent').value}:{hero:pdfSubject()}),preview:true,frame:draft[l]});
  if(!doc)throw Error('No sheet was generated.');
  if(seq!==id)return;
  job=pdfjsLib.getDocument({data:new Uint8Array(doc.output('arraybuffer')),isEvalSupported:false,useSystemFonts:true,disableFontFace:false});
@@ -46140,7 +45983,7 @@ async function render(fmt){
  if(seq!==id)return;
  if(fmt){
  const blob=await new Promise(r=>canvas.toBlob(r,'image/'+fmt,.96));if(!blob)throw Error('Image too large for this device.');
- const filename=String(name(collectHero())).replace(/[^a-z0-9_-]/gi,'_')+'-'+l+'-'+page+'.'+(fmt==='jpeg'?'jpg':'png');
+ const filename=String(name(pdfSubject())).replace(/[^a-z0-9_-]/gi,'_')+'-'+l+'-'+page+'.'+(fmt==='jpeg'?'jpg':'png');
  save(blob,filename);status.textContent='Saved page '+page+' of '+total+' · '+canvas.width+' × '+canvas.height;
  }else{
  canvas.bpPan=doc.bpPan;stage.replaceChildren(canvas);$('Pager').style.display=total>1?'flex':'none';$('Prev').disabled=page===1;$('Next').disabled=page===total;$('Num').textContent=page+' / '+total;
@@ -46152,6 +45995,7 @@ async function render(fmt){
 $('Png').onclick=()=>render('png');$('Jpg').onclick=()=>render('jpeg');
 window.bpSheet31=(l=_exportLayout)=>{
  if(!dlg.open)dlg.showModal();
+ for(const option of layout.options)option.disabled=!!pdfPack&&!['modern','feature','profile','trading'].includes(option.value);
  layout.value=l;if(!layout.value)layout.value='modern';draft={};change()
 };
 })();
@@ -46301,7 +46145,7 @@ async function render(){
  if(busy){pending=true;return}
  busy=true;const id=serial;let job;
  try{
-  const doc=layout==='quickref'?await exportQuickReferencePDF({proof:draft}):await exportCharacterPDF(layout,{preview:true,proof:draft});
+  const doc=layout==='quickref'?await exportQuickReferencePDF({hero:pdfSubject(),proof:draft}):await exportCharacterPDF(layout,{hero:pdfSubject(),preview:true,proof:draft});
   if(id!==serial)return;
   job=pdfjsLib.getDocument({data:new Uint8Array(doc.output('arraybuffer')),isEvalSupported:false,useSystemFonts:true});
   const pdf=await job.promise,page=await pdf.getPage(1),vp=page.getViewport({scale:1.4}),canvas=document.createElement('canvas');
@@ -46329,12 +46173,55 @@ use.onclick=()=>{
 };
 function sync(){
  const l=_exportLayout||'modern',k=modern(l)?out.value:window.bpClassicPick;
- $('browseInk').textContent='Browse themes · '+(['wanted','wanted2'].includes(window._pdfExportTheme)&&l!=='quickref'?$('pdfThemeCurrentLabel').textContent.trim():k?label(k):$('pdfThemeCurrentLabel').textContent.trim());
+ $('posterEdition').hidden=l==='quickref';
+ $('browseInk').textContent='Browse themes · '+(k?label(k):'Match menu');
 }
+const liveL=$('liveLayout'),liveT=$('liveTheme');
+function previewOptions(){
+ const l=_exportLayout;
+ const poster=['wanted','wanted2'].includes(window._pdfExportTheme)&&l!=='quickref';
+ liveL.replaceChildren();
+ for(const [key,title] of Object.entries(names))liveL.add(new Option(title,key));
+ liveL.add(new Option('Wanted 1.0','wanted'));liveL.add(new Option('Wanted 2.0','wanted2'));
+ liveL.value=poster?window._pdfExportTheme:l;
+ liveT.innerHTML=out.innerHTML;
+ for(const o of liveT.options)if(o.value==='menu')o.textContent='Menu colours';
+ if(!modern(l))liveT.add(new Option('Match menu','theme'),0);
+ liveT.value=modern(l)?out.value:window.bpClassicPick||'theme';
+ if(poster)liveT.replaceChildren(new Option('Poster colours',''));
+ liveT.disabled=poster;
+ if(pdfPack)for(const o of [...liveL.options])if(!modern(o.value))o.remove();
+ $('liveFrame').hidden=poster||l==='quickref';
+}
+liveL.onchange=()=>{
+ const l=liveL.value,k=liveT.value;
+ if(['wanted','wanted2'].includes(l)){
+  selectLayout('modern');selectPdfExportTheme(l)
+ }else{
+  if(['wanted','wanted2'].includes(window._pdfExportTheme))selectPdfExportTheme('shield');
+  if(modern(l)){if(k&&k!=='theme')out.value=k}
+  else if(k)window.bpClassicPick=k;
+  selectLayout(l)
+ }
+ window.openPdfPreview(_exportLayout)
+};
+liveT.onchange=()=>{
+ if(modern(_exportLayout)){out.value=liveT.value;$('bpInkPrint').checked=false}
+ else window.bpClassicPick=liveT.value;
+ sync();window.openPdfPreview(_exportLayout)
+};
+window.bpRefreshPreviewOptions=previewOptions;
 const orig=window.selectLayout;
 window.selectLayout=function(...args){orig(...args);sync()};
 const open=window.openExportModal;
-window.openExportModal=function(...args){window.bpClassicPick=null;open(...args);sync()};
+window.openExportModal=function(...args){communitySheet=args[0]?.communityHero||null;
+ document.querySelector('#exportModal h2').textContent=communitySheet?'Export PDF · '+(communitySheet.heroName||communitySheet.realName||'Community character'):'Export PDF';
+ window.bpClassicPick=null;open(...args);pdfPack=args[0]?.pack||null;
+ if(args[0]?.layout)selectLayout(args[0].layout);
+ sync();document.querySelector("#exportModal>div").scrollTop=0;
+ document.getElementById('exportModal').style.display='none';
+ return openPdfPreview(_exportLayout)
+};
 const oldSelect=window.selectPdfExportTheme;window.selectPdfExportTheme=function(k){oldSelect(k);sync()};
 out.addEventListener('change',sync);
 $('inkStudio').addEventListener('close',sync);
@@ -46351,4 +46238,25 @@ window.bpProofPalette=function(k,base){
 };
 })();
 </script>
-</body></html>
+<style>
+#previewTools{display:flex;justify-content:center;gap:8px;padding:0 10px 6px;background:var(--bg-panel)}
+#pdfPreviewModal #previewTools button{flex:1;max-width:240px;min-height:42px;background:var(--bg-card);color:var(--accent-gold);border:1px solid var(--border-light);border-radius:9px;text-transform:none;font:700 15px system-ui;letter-spacing:normal;padding:5px}
+#previewTools button[hidden]{display:none!important}
+#previewTools button:disabled{opacity:.5}
+#sheetSwitch{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:7px 12px;background:var(--bg-panel)}
+#sheetSwitch label{display:block;min-width:0;font:700 13px system-ui;color:var(--text-sub)}
+#sheetSwitch select{-webkit-appearance:none;appearance:none;background-color:#192537!important;color:#fff!important;-webkit-text-fill-color:#fff;background-image:linear-gradient(45deg,transparent 50%,#ffd555 50%),linear-gradient(135deg,#ffd555 50%,transparent 50%)!important;background-position:right 14px center,right 8px center!important;background-repeat:no-repeat!important;background-size:6px 6px!important;padding-right:26px!important;text-overflow:ellipsis;width:100%;min-width:0;min-height:44px;padding:6px;margin:3px 0 0;font:600 16px system-ui;border:1px solid var(--border-light);border-radius:8px;background:var(--bg-card);color:var(--text-main)}
+@media(max-height:510px){#sheetSwitch label{display:flex;align-items:center;gap:6px}#sheetSwitch{padding:2px 6px}#pdfPreviewModal>div:first-child{padding:3px!important;min-height:44px!important}}
+#pdfPreviewFrame{overscroll-behavior:contain;touch-action:pan-x pan-y pinch-zoom;padding-bottom:env(safe-area-inset-bottom)}
+#pdfPreviewFrame>div:first-child{left:0;gap:5px!important;flex-wrap:wrap;z-index:1}
+#pdfPreviewFrame button{font:700 14px system-ui;padding:6px 9px;min-height:44px;text-transform:none;letter-spacing:normal}
+#sheetPage{font:600 13px system-ui}
+#sheetCanvas canvas{display:block;margin:auto}
+#pdfPreviewModal button{width:auto;min-width:0;white-space:normal}
+#pdfPreviewModal>div:first-child{flex-wrap:wrap}
+#pdfPreviewModal>div:first-child>div:last-child{max-width:100%;flex-wrap:wrap}
+body:has(#screen-home.screen-active) #appTopBar :is(#topBarExportBtn,#topBarPreviewBtn),body.bp-command-center #homeDashboard>.directPdf{display:none!important}
+body #homeDashboard button.directPdf{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:48px;margin:10px 0;padding:10px;border:1px solid #ffdf81;border-radius:10px;background:#ffcf44;color:#10182b;font:850 17px system-ui;text-transform:none;letter-spacing:normal;cursor:pointer}
+.directPdf:before{content:"";width:20px;height:20px;background:currentColor;clip-path:polygon(44% 0,56% 0,56% 50%,78% 30%,87% 39%,50% 76%,13% 39%,22% 30%,44% 50%,44% 0,0 0,0 100%,100% 100%,100% 65%,88% 65%,88% 88%,12% 88%,12% 65%,0 65%,0 0)}
+body #homeDashboard button.directPdf:hover{background:#ffdf81}
+</style></body></html>
