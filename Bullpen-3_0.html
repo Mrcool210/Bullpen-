@@ -45387,6 +45387,12 @@ bpLoadLook(bpPinned)
 .front31 strong{font:italic 900 17px system-ui;color:var(--glint)}
 .front31 small{font:600 11px system-ui}
 .front31 .back31{display:none;background:#081121;position:absolute;inset:0;padding:9px;font:13px/1.38 system-ui;overflow:auto}
+#bpVault31 .vaultFace{position:relative}
+#bpVault31 .vaultFace .cardLoad{position:absolute;z-index:3;bottom:7px;left:7px;width:calc(100% - 14px);min-height:44px;padding:4px;font-size:13px!important;font-weight:800!important;white-space:normal}
+#bpVault31 .vaultFace .back31{bottom:52px;line-height:1.15}
+#bpVault31 .vaultFace .back31 .bar31{margin-top:2px}
+#bpVault31 .vaultFace .front31[aria-pressed=true] > :is(.ticket,.plate,img,.blank31){display:none}
+#bpVault31 .vaultFace+.bar31 button{padding:6px;min-width:44px}
 .front31[aria-pressed=true] .back31{display:block}
 .bp31 .bar31{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #bpStage31 canvas{display:block;margin:auto;max-width:100%;max-height:52dvh;object-fit:contain;touch-action:none;cursor:move}
@@ -45903,10 +45909,30 @@ function paint(){
  const wrap=el('div'),front=makeFace(h);
  const star=btn(yes?'★':'☆',()=>{const set=favs();if(set.has(h.vaultId))set.delete(h.vaultId);else set.add(h.vaultId);_lsSet(favorites,JSON.stringify([...set]));paint();renderLibrary()});
  star.setAttribute('aria-label',(yes?'Unfeature ':'Feature ')+name(h));star.setAttribute('aria-pressed',String(yes));
- const actions=el('div');actions.className='bar31';actions.append(star,btn('Open',async()=>{
- const i=getVault().findIndex(v=>v.vaultId===h.vaultId);if(i<0)return paint();
- await window.loadHero(i)
- }));wrap.append(front,actions);grid.append(wrap)
+ const face=el('div');face.className='vaultFace';
+ const actions=el('div');actions.className='bar31';
+ const load=btn('Load Character',async()=>{
+  if(load.disabled)return;
+  load.disabled=true;
+  try{
+   await window._portraitStore?.ready;
+   const i=getVault().findIndex(v=>v.vaultId===h.vaultId);
+   if(i<0){showNotice('Character unavailable. Refresh the Vault.');return paint()}
+   await window.loadHero(i)
+  }finally{load.disabled=false}
+ });
+ load.className='gold cardLoad';
+ load.setAttribute('aria-label','Load Character · '+name(h));
+ const flip=btn('Flip back',()=>{front.click();front.focus()});
+ const quick=btn('Load',()=>load.click());
+ quick.setAttribute('aria-label','Load '+name(h));
+ load.hidden=flip.hidden=true;
+ front.addEventListener('click',()=>{
+  const back=front.getAttribute('aria-pressed')==='true';
+  load.hidden=flip.hidden=!back;quick.hidden=back;
+  front.querySelector('.back31').scrollTop=0;
+ });
+ face.append(front,load);actions.append(star,quick,flip);wrap.append(face,actions);grid.append(wrap)
  }
  }
 }
