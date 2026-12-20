@@ -7274,7 +7274,7 @@ const tagsData = {
 };
 
 const powersData = {
-"Burrow": {"set": "Super-Strength", "action": "Passive", "duration": "Permanent", "cost": "None", "effect": "Tunnel at Run speed through earth or unreinforced, unarmored concrete."}, "Restoring Factor": {"set": "None", "action": "Passive", "duration": "Permanent", "cost": "None", "effect": "Regain Focus equal to Vigilance at turn end, up to maximum. Also works outside combat."}, "Resonation": {"set": "Item-Specific", "action": "Passive", "duration": "Permanent", "cost": "None", "effect": "Use the item up to 15 spaces away multiplied by its size factor."}, "Sturdy 5": {"set": "Standard", "action": "Passive", "duration": "Permanent", "cost": "None", "effect": "Kaiju Tough only. Health Damage Reduction 5. Requires a size bonus of at least 5."}, "Sturdy 6": {"set": "Standard", "action": "Passive", "duration": "Permanent", "cost": "None", "effect": "Kaiju Tough only. Health Damage Reduction 6. Requires a size bonus of at least 6."}, "Sturdy 7": {"set": "Standard", "action": "Passive", "duration": "Permanent", "cost": "None", "effect": "Kaiju Tough only. Health Damage Reduction 7. Requires a size bonus of at least 7."}, "Sturdy 8": {"set": "Standard", "action": "Passive", "duration": "Permanent", "cost": "None", "effect": "Kaiju Tough only. Health Damage Reduction 8. Requires a size bonus of at least 8."},
+"Burrow": {"set": "Super-Strength", "action": "Passive", "duration": "Permanent", "cost": "None", "effect": "Tunnel at Run speed through earth or unreinforced, unarmored concrete."}, "Restoring Factor": {"set": "None", "action": "Passive", "duration": "Permanent", "cost": "None", "effect": "Regain Focus equal to Vigilance at turn end, up to maximum. Also works outside combat."}, "Resonation": {"set": "Item-Specific", "action": "Passive", "duration": "Permanent", "cost": "None", "effect": "Use the item up to 15 spaces away multiplied by its size factor."}, "Sturdy 5": {"set": "Standard", "action": "Passive", "duration": "Permanent", "cost": "None", "effect": "Kaiju only. Health Damage Reduction 5."}, "Sturdy 6": {"set": "Standard", "action": "Passive", "duration": "Permanent", "cost": "None", "effect": "Kaiju only. Health Damage Reduction 6."}, "Sturdy 7": {"set": "Standard", "action": "Passive", "duration": "Permanent", "cost": "None", "effect": "Kaiju only. Health Damage Reduction 7."}, "Sturdy 8": {"set": "Standard", "action": "Passive", "duration": "Permanent", "cost": "None", "effect": "Kaiju only. Health Damage Reduction 8."},
 
   "Accuracy 1": { set: "Standard", action: "Passive", duration: "Permanent", cost: "None", effect: "The character adds +1 to their Agility damage multiplier, and they gain a +1 bonus to Agility checks other than attacks." },
   "Accuracy 2": { set: "Standard", action: "Passive", duration: "Permanent", cost: "None", effect: "The character adds +2 to their Agility damage multiplier, and they gain a +2 bonus to Agility checks other than attacks." },
@@ -9669,7 +9669,7 @@ function gear7(h){
   if(!i.target)continue;
   const b=getPowerBaseName(i.target),level=best(base,b),start=level||getPowerTier(i.target);
   const other=best(on.filter(t=>t!==i&&!t.target).flatMap(t=>t.p),b);
-  const cap8=b==='Sturdy'?Math.max(4,(live?[...charT,...getBonusTraits()]:[...(h.traits||[]),...(h.traitBonus||[])]).includes('Kaiju Tough')?(live?kSize():kScale(h.size)):0):Infinity;
+  const cap8=b==='Sturdy'?(live?kaijuSturdyCap():kaijuSturdyCap(h)):Infinity;
   const next=level&&level<cap8&&powersData[b+' '+(level+1)]?level+1:start;
   const tier=Math.max(next,other),out=b+' '+tier,src=b+' '+start;
   const msg=!level?'Granted by item':tier>level?(tier===next?'Stackable +1':'Higher grant applies'):'At maximum';
@@ -10268,7 +10268,7 @@ function getFocusDR() {
 // the Narrator's Size Reference table, and anything else that needs size effects.
 function kDesk(){
  const d=document.createElement('dialog'),key='bpKaiju8.'+(window._bpOpenCampaignId||'local');
- let state={scale:5,zones:[]};
+ let state={scale:5,speed:30,mult:12,zones:[]};
  try{Object.assign(state,JSON.parse(localStorage.getItem(key)||'{}'))}catch{}
  d.id='kaiju8';d.innerHTML=`<style>
  #kaiju8{background:#061819;color:#edfffa;border:1px solid #36cfc4;padding:16px;border-radius:16px;width:min(94vw,560px);max-height:88dvh;overflow:auto;box-sizing:border-box;font:15px/1.45 system-ui}
@@ -10305,7 +10305,7 @@ function kDesk(){
   const remove=document.createElement('button');remove.textContent='Remove';remove.onclick=()=>{state.zones.splice(i,1);if(state.combatZone8===i)delete state.combatZone8;save();paint()};row.append(remove)})
  }
  q('form').onsubmit=e=>{e.preventDefault();let a=q('form input');if(!a.value.trim())return;state.zones.push({name:a.value.trim(),damage:0,people:0});a.value='';save();paint()};
- const scale=q('select'),[speed,m]=d.querySelectorAll('input');scale.value=state.scale;
+ const scale=q('select'),[speed,m]=d.querySelectorAll('input');scale.value=state.scale;speed.value=state.speed??30;m.value=state.mult??12;
  function calc(){
   const s=+scale.value,v=Math.max(0,+speed.value);
   // Kaiju sweep (F20) — map-scale occupancy (Godzilla p.23): a huge-scale
@@ -10319,11 +10319,22 @@ function kDesk(){
    if(kSleep(c)&&c.currentHp>=c.maxHp&&c.currentFp>=c.maxFp){const wake=document.createElement('button');wake.textContent='External awakening';wake.onclick=()=>{c.hibernate8=false;renderActiveCombat();calc()};el.append(wake)}
   }
  }
- scale.onchange=()=>{state.scale=+scale.value;save();calc()};speed.oninput=m.oninput=calc;paint();calc();d.showModal()
+ scale.onchange=()=>{state.scale=+scale.value;save();calc()};speed.oninput=()=>{state.speed=+speed.value;save();calc()};m.oninput=()=>{state.mult=+m.value;save();calc()};paint();calc();d.showModal()
 }
 
 function kScale(size){return ({Huge:2,Gigantic:4,Titanic:6,Gargantuan:8})[size]||0}
 function kTop(size){return ({Huge:5,Gigantic:20,Titanic:80,Gargantuan:320})[size]||1}
+// Sturdy cap for a kaiju (Godzilla p.34, Kaiju Tough): 8 — the highest tier in
+// the data and the highest Sturdy printed in the book (Destoroyah, Sturdy 8,
+// pg-48). The rule text caps it at the size bonus, but the book's own profiles
+// break that cap (Destoroyah Titanic Sturdy 8; Ebirah Gigantic Sturdy 6, pg-50),
+// so the cap is 8 flat for Kaiju Tough / Kaiju origin. Non-kaiju cap stays 4
+// (Core + errata). With no argument it reads the live builder (origin select +
+// granted/manual traits); `h` is a saved hero object.
+function kaijuSturdyCap(h){
+  if(!h) return ([...charT,...getBonusTraits()].includes('Kaiju Tough')||document.getElementById('origin')?.value==='Kaiju')?8:4;
+  return ([...(h.traits||[]),...(h.traitBonus||[])].includes('Kaiju Tough')||h.origin==='Kaiju')?8:4;
+}
 // ---- Slice 15 — kaiju automation on positions (audit §7a, §7b, §7d) ----
 // Pass 1 sources (all re-read before encoding; see the batch log):
 // Godzilla Sourcebook p.25 "Knockback and Knocked Prone" (falling kaiju
@@ -10511,7 +10522,7 @@ function kTune(){
  if(!rank||!el('kGuide'))return;
  el('kGuide').hidden=!k;
  rank.querySelector('[value="6"]').textContent=k?'Rank K · 6':'Rank 6';
- if(k){rank.value='6';el('kScale').textContent=['Gigantic','Titanic'].includes(el('size').value)?'Reach '+kSize()+' · Sturdy up to '+kSize()+' · Max Focus per action 30':'Choose Gigantic or Titanic for the Kaiju origin.'}
+ if(k){rank.value='6';el('kScale').textContent=['Gigantic','Titanic'].includes(el('size').value)?'Reach '+kSize()+' · Sturdy up to 8 · Max Focus per action 30':'Choose Gigantic or Titanic for the Kaiju origin.'}
 }
 const SIZE_FX_TABLE = {
     Microscopic: { run: -4, reach: 0, def: 5 }, Miniature: { run: -3, reach: 0, def: 4 },
@@ -13190,7 +13201,7 @@ function bpPowerPlan(name,owned=getAllAvailablePowers()){
 
 async function addPowerWithChecks(powerName, _bypassRankCheck) {
     const check8=powerName||document.getElementById('pSelect').value;
-    if(/^Sturdy [5-8]$/.test(check8)&&(!getBonusTraits().concat(charT).includes('Kaiju Tough')||kSize()<getPowerTier(check8)))return showNotice('Requires Kaiju Tough and a size bonus of at least '+getPowerTier(check8)+'.');
+    if(/^Sturdy [5-8]$/.test(check8)&&getPowerTier(check8)>kaijuSturdyCap())return showNotice('Requires the Kaiju origin or the Kaiju Tough trait (Sturdy 5–8 are kaiju-only, up to Sturdy 8).');
     const name = powerName || document.getElementById("pSelect").value;
     if(!name) return;
 
@@ -28024,7 +28035,7 @@ function bpColumns(items,firstHeight,nextHeight,height,count){
  return kept.length?kept:cols;
 }
 const bpShortRules={
-"Clobber": "Close hit. Fantastic doubles damage and knocks prone.", "Crushing Grip": "When the target is grabbed, attack the held foe (Melee vs Resilience). Fantastic doubles damage and pins.", "Ground-Shaking Stomp": "All targets within reach + rank. Half damage. Fantastic deals full and knocks prone.", "Immovable": "Prevent prone and reduce knockback by up to your Melee defense in spaces.", "Smash": "Close hit with edge. +1 damage per 2 Focus. Fantastic doubles and stuns 1 round.", "Unrelenting Smash": "Half damage to enemies in reach. Fantastic deals full and knocks prone. Spend 15 more Focus to move up to half speed from remaining movement and repeat until out of speed or Focus. Each target once per round.", "Elemental Blast": "Visible foe within 10. Edge and +1 damage per 2 Focus. Fantastic doubles and adds element effect.", "Elemental Burst": "Visible foe within 10. Fantastic doubles damage and adds element effect.", "Environmental Protection": "Resist selected extremes of temperature, pressure, radiation or vacuum.", "Extended Reach 1": "Quadruple reach.", "Healing Factor": "Heal Health equal to Resilience at turn end. Works outside combat too.", "Sturdy 6": "Kaiju Tough only. Health Damage Reduction 6. Requires size bonus 6+.", "Berserker": "After physical damage check Ego vs damage or charge attacker, then nearest foe. Close edge, no ranged weapons. +2 Melee, Resilience and Ego defense, -2 Agility defense. Lose 5 Focus each turn until no foes visible or unable to spend Focus.", "Determination": "No general trouble while demoralized. Still cannot spend Focus or concentrate.", "Enduring Constitution": "48 hours without sleep. Edge against fatigue.", "Kaiju Tough": "Sturdy up to size bonus. Retreat conscious at 0 Health. Hibernate instead of death or shattering until fully restored and woken by damage.", "Animalistic": "Animal. Limited tools, no speech or ordinary telepathy. Animal Bond and Animal Communication work.", "Unusual Size": "Use permanent size modifiers. Flight Speed counts as Small-sized below Average, Big-sized above Average.", "Weakness: Cadmium": "Cadmium bypasses inherent DR. Healing Factor cannot repair this injury.", "Signature Attack": "Edge on attacks with the selected weapon or power. Can be taken more than once, each for a different weapon or power.",
+"Clobber": "Close hit. Fantastic doubles damage and knocks prone.", "Crushing Grip": "When the target is grabbed, attack the held foe (Melee vs Resilience). Fantastic doubles damage and pins.", "Ground-Shaking Stomp": "All targets within reach + rank. Half damage. Fantastic deals full and knocks prone.", "Immovable": "Prevent prone and reduce knockback by up to your Melee defense in spaces.", "Smash": "Close hit with edge. +1 damage per 2 Focus. Fantastic doubles and stuns 1 round.", "Unrelenting Smash": "Half damage to enemies in reach. Fantastic deals full and knocks prone. Spend 15 more Focus to move up to half speed from remaining movement and repeat until out of speed or Focus. Each target once per round.", "Elemental Blast": "Visible foe within 10. Edge and +1 damage per 2 Focus. Fantastic doubles and adds element effect.", "Elemental Burst": "Visible foe within 10. Fantastic doubles damage and adds element effect.", "Environmental Protection": "Resist selected extremes of temperature, pressure, radiation or vacuum.", "Extended Reach 1": "Quadruple reach.", "Healing Factor": "Heal Health equal to Resilience at turn end. Works outside combat too.", "Sturdy 6": "Kaiju only. Health Damage Reduction 6.", "Berserker": "After physical damage check Ego vs damage or charge attacker, then nearest foe. Close edge, no ranged weapons. +2 Melee, Resilience and Ego defense, -2 Agility defense. Lose 5 Focus each turn until no foes visible or unable to spend Focus.", "Determination": "No general trouble while demoralized. Still cannot spend Focus or concentrate.", "Enduring Constitution": "48 hours without sleep. Edge against fatigue.", "Kaiju Tough": "Sturdy up to size bonus. Retreat conscious at 0 Health. Hibernate instead of death or shattering until fully restored and woken by damage.", "Animalistic": "Animal. Limited tools, no speech or ordinary telepathy. Animal Bond and Animal Communication work.", "Unusual Size": "Use permanent size modifiers. Flight Speed counts as Small-sized below Average, Big-sized above Average.", "Weakness: Cadmium": "Cadmium bypasses inherent DR. Healing Factor cannot repair this injury.", "Signature Attack": "Edge on attacks with the selected weapon or power. Can be taken more than once, each for a different weapon or power.",
 
  'Webcasting':'Paralyze within 10 spaces. Fantastic also pins. Target or ally breaks webs with Melee TN 16. Webbing lasts one hour. Reinforce +2 TN per action (max 22). Re-web already-webbed target TN 10; reaction re-web allowed.',
  'Webgrabbing':'Grab within 10 spaces. Fantastic also pins. Melee TN 16 to break free. Reinforce +2 TN per action (max 22). Re-web already-webbed target TN 10; reaction re-web allowed.',
